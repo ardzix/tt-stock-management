@@ -1,0 +1,32 @@
+[
+    {
+        "type": "exception",
+        "method": "POST",
+        "path": "/v1/auth/register"
+    },
+    {
+        "type": "exception",
+        "method": "GET",
+        "path": "/auth/refresh-token"
+    },
+    {
+        "type": "exception",
+        "method": "POST",
+        "path": "/v1/auth/login"
+    },
+    {
+        "type": "exception",
+        "method": "GET",
+        "path": "/v1/public/encryption"
+    },
+    {
+        "type": "exception",
+        "method": "POST",
+        "path": "/v1/auth/refresh-token"
+    },
+    {
+        "type": "exception",
+        "method": "GET",
+        "path": "/v1/auth/session"
+    }
+]

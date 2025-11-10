@@ -1,0 +1,33 @@
+package model
+
+import (
+	"time"
+
+	"github.com/google/uuid"
+	"gorm.io/gorm"
+)
+
+type User struct {
+	ID        uuid.UUID `json:"id" gorm:"type:uuid;primarykey"`
+	Email     string    `json:"email" gorm:"type:varchar(255);"`
+	Password  string    `json:"-" gorm:"type:varchar(100);"`
+	FirstName string    `json:"first_name" gorm:"type:varchar(100);"`
+	LastName  string    `json:"last_name" gorm:"type:varchar(100);"`
+	RoleID    uuid.UUID `json:"role_id"`
+	CompanyID uuid.UUID `json:"company_id"`
+
+	CreatedAt time.Time      `json:"created_at"`
+	UpdatedAt time.Time      `json:"updated_at"`
+	DeletedAt gorm.DeletedAt `json:"deleted_at"`
+
+	Role    *Role    `json:"role" gorm:"foreignKey:RoleID;references:ID"`
+	Company *Company `json:"company" gorm:"foreignKey:CompanyID;references:ID"`
+}
+
+func (user *User) BeforeCreate(_ *gorm.DB) (err error) {
+	if user.ID == uuid.Nil {
+		user.ID = uuid.New()
+	}
+
+	return nil
+}

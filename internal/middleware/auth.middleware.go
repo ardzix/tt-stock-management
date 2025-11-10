@@ -1,0 +1,119 @@
+package middleware
+
+import (
+	"StockManagementServer/internal/config"
+	"StockManagementServer/internal/model"
+	"StockManagementServer/pkg/helper"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/gofiber/fiber/v2"
+	"github.com/golang-jwt/jwt"
+	"gorm.io/gorm"
+)
+
+func AuthMiddleware(ctx *fiber.Ctx) error {
+	authHeader := ctx.Get("Authorization")
+	if authHeader == "" {
+		return ctx.Status(fiber.StatusUnauthorized).JSON(helper.Response{
+			Code:    fiber.StatusUnauthorized,
+			Success: false,
+			Message: "Authorization header is required",
+		})
+	}
+
+	// Extract token from the header
+	tokenParts := strings.Split(authHeader, " ")
+	if len(tokenParts) != 2 || tokenParts[0] != "Bearer" {
+		return ctx.Status(fiber.StatusUnauthorized).JSON(helper.Response{
+			Code:    fiber.StatusUnauthorized,
+			Success: false,
+			Message: "Invalid authorization format",
+		})
+	}
+	tokenString := tokenParts[1]
+
+	db := config.GetDBConnection()
+
+	session := model.Session{}
+	if err := db.Where("token = ?", tokenString).First(&session).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return unauthorized(ctx, "Invalid or expired session")
+		}
+
+		code := time.Now().UnixMilli()
+		helper.Exception(err, code)
+		return ctx.Status(fiber.StatusInternalServerError).JSON(helper.Response{
+			Code:    fiber.StatusInternalServerError,
+			Success: false,
+			Message: fmt.Sprintf("Error while checking session, code: %d", code),
+		})
+	}
+
+	if time.Now().After(session.ExpiresAt) {
+		return unauthorized(ctx, "Session expired")
+	}
+
+	encryption := config.GetEncryption()
+	token, err := jwt.ParseWithClaims(tokenString, jwt.MapClaims{}, func(token *jwt.Token) (interface{}, error) {
+		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
+		}
+
+		return encryption.JwtSecretKey, nil
+	})
+	if err != nil || !token.Valid {
+		return unauthorized(ctx, "Invalid token")
+	}
+
+	claims, ok := token.Claims.(jwt.MapClaims)
+	if !ok {
+		return unauthorized(ctx, "Invalid token claims")
+	}
+
+	userIDClaim, ok := claims["user_id"].(string)
+	if !ok {
+		return unauthorized(ctx, "Invalid token: missing user id")
+	}
+
+	if userIDClaim != session.UserID.String() {
+		return unauthorized(ctx, "Session does not belong to the token owner")
+	}
+
+	fmt.Println(session.UserID)
+	user := model.User{}
+	if err := db.Where("id = ?", session.UserID).First(&user).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return unauthorized(ctx, "Unauthorized")
+		}
+
+		helper.Exception(err)
+		return ctx.Status(fiber.StatusInternalServerError).JSON(helper.Response{
+			Code:    fiber.StatusInternalServerError,
+			Success: false,
+			Message: "Failed to load user",
+		})
+	}
+
+	ctx.Locals("user", user)
+	ctx.Locals("session", session)
+
+	return ctx.Next()
+}
+
+func LimitReachedMiddleware(ctx *fiber.Ctx) error {
+	return ctx.Status(fiber.StatusBadRequest).JSON(helper.Response{
+		Code:    fiber.StatusBadRequest,
+		Success: false,
+		Message: "Oops! You've made too many failed login attempts. Please wait 5 minutes before trying again or click Forgot Password to reset it.",
+	})
+}
+func unauthorized(ctx *fiber.Ctx, message string) error {
+	return ctx.Status(fiber.StatusUnauthorized).JSON(helper.Response{
+		Code:    fiber.StatusUnauthorized,
+		Success: false,
+		Message: message,
+	})
+}
