@@ -1,11 +1,15 @@
 package helper
 
 import (
+	"context"
+	"errors"
 	"net"
 	"net/http"
 	"time"
 
 	"github.com/go-playground/validator/v10"
+	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
 )
 
 type PaginationRequest struct {
@@ -41,4 +45,73 @@ func Transport() *http.Transport {
 		MaxIdleConnsPerHost: 50,
 		TLSHandshakeTimeout: 60 * time.Second,
 	}
+}
+
+// GetUserFromFiberContext gets user from fiber context
+func GetUserFromFiberContext(c *fiber.Ctx) (interface{}, error) {
+	user := c.Locals("user")
+	if user == nil {
+		return nil, errors.New("user not found in context")
+	}
+	return user, nil
+}
+
+// GetCompanyIDFromContext extracts company_id from context
+func GetCompanyIDFromContext(ctx context.Context) (uuid.UUID, error) {
+	// Try to get from fiber context if available
+	if fiberCtx, ok := ctx.Value("fiber_ctx").(*fiber.Ctx); ok {
+		user := fiberCtx.Locals("user")
+		if user == nil {
+			return uuid.Nil, errors.New("user not found in context")
+		}
+
+		// Assuming user has CompanyID field - you might need to adjust this based on your User model
+		type UserWithCompany interface {
+			GetCompanyID() uuid.UUID
+		}
+
+		if userWithCompany, ok := user.(UserWithCompany); ok {
+			return userWithCompany.GetCompanyID(), nil
+		}
+	}
+
+	return uuid.Nil, errors.New("company ID not found in context")
+}
+
+// GetCompanyIDFromFiberContext extracts company_id from fiber context
+func GetCompanyIDFromFiberContext(c *fiber.Ctx) (uuid.UUID, error) {
+	user := c.Locals("user")
+	if user == nil {
+		return uuid.Nil, errors.New("user not found in context")
+	}
+
+	// Use type assertion to get CompanyID
+	// Adjust this based on your actual User model structure
+	type UserWithCompany interface {
+		GetCompanyID() uuid.UUID
+	}
+
+	if userWithCompany, ok := user.(UserWithCompany); ok {
+		return userWithCompany.GetCompanyID(), nil
+	}
+
+	return uuid.Nil, errors.New("company ID not available")
+}
+
+// GetUserIDFromFiberContext extracts user_id from fiber context
+func GetUserIDFromFiberContext(c *fiber.Ctx) (uuid.UUID, error) {
+	user := c.Locals("user")
+	if user == nil {
+		return uuid.Nil, errors.New("user not found in context")
+	}
+
+	type UserWithID interface {
+		GetID() uuid.UUID
+	}
+
+	if userWithID, ok := user.(UserWithID); ok {
+		return userWithID.GetID(), nil
+	}
+
+	return uuid.Nil, errors.New("user ID not available")
 }

@@ -2,6 +2,7 @@ package helper
 
 import (
 	"errors"
+	"fmt"
 	"mime/multipart"
 	"strings"
 
@@ -68,4 +69,17 @@ func ValidateImage(imageFile *multipart.FileHeader, maxSize int64) error {
 	}
 
 	return nil
+}
+
+// FormatValidationError formats validator errors to user-friendly string
+func FormatValidationError(err error) string {
+	if validationErrs, ok := err.(validator.ValidationErrors); ok {
+		var messages []string
+		for _, fieldErr := range validationErrs {
+			message := fmt.Sprintf("%s is %s", fieldErr.Field(), fieldErr.Tag())
+			messages = append(messages, message)
+		}
+		return strings.Join(messages, ", ")
+	}
+	return err.Error()
 }

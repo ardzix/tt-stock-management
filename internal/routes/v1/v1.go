@@ -1,10 +1,16 @@
 package routes_api
 
 import (
+	"StockManagementServer/internal/config"
 	"StockManagementServer/internal/features/auth"
 	"StockManagementServer/internal/features/company"
+	"StockManagementServer/internal/features/dashboard"
+	"StockManagementServer/internal/features/facility"
+	"StockManagementServer/internal/features/facility_sku"
 	"StockManagementServer/internal/features/permission"
 	"StockManagementServer/internal/features/role"
+	"StockManagementServer/internal/features/sku"
+	"StockManagementServer/internal/features/stock"
 	"StockManagementServer/internal/features/user"
 	"StockManagementServer/internal/middleware"
 	"time"
@@ -55,4 +61,55 @@ func RouteV1(r fiber.Router) {
 	authRoute.Post("/companies", company.NewCompanyHandler().Store)
 	authRoute.Put("/companies/:id", company.NewCompanyHandler().Update)
 	authRoute.Delete("/companies/:id", company.NewCompanyHandler().Delete)
+
+	// Stock Management Routes
+	db := config.GetDBConnection()
+
+	// SKU routes
+	skuRepo := sku.NewSKURepository(db)
+	skuService := sku.NewSKUService(skuRepo)
+	skuHandler := sku.NewSKUHandler(skuService)
+	authRoute.Get("/skus", skuHandler.List)
+	authRoute.Get("/skus/:id", skuHandler.GetByID)
+	authRoute.Post("/skus", skuHandler.Create)
+	authRoute.Put("/skus/:id", skuHandler.Update)
+	authRoute.Delete("/skus/:id", skuHandler.Delete)
+
+	// Facility routes
+	facilityRepo := facility.NewFacilityRepository(db)
+	facilityService := facility.NewFacilityService(facilityRepo)
+	facilityHandler := facility.NewFacilityHandler(facilityService)
+	authRoute.Get("/facilities", facilityHandler.List)
+	authRoute.Get("/facilities/:id", facilityHandler.GetByID)
+	authRoute.Post("/facilities", facilityHandler.Create)
+	authRoute.Put("/facilities/:id", facilityHandler.Update)
+	authRoute.Delete("/facilities/:id", facilityHandler.Delete)
+
+	// Facility SKU routes
+	facilitySKURepo := facility_sku.NewFacilitySKURepository(db)
+	facilitySKUService := facility_sku.NewFacilitySKUService(facilitySKURepo)
+	facilitySKUHandler := facility_sku.NewFacilitySKUHandler(facilitySKUService)
+	authRoute.Get("/facilities/:facility_id/skus", facilitySKUHandler.ListByFacility)
+	authRoute.Post("/facilities/:facility_id/skus", facilitySKUHandler.AssignSKU)
+	authRoute.Put("/facilities/:facility_id/skus/:sku_id", facilitySKUHandler.UpdateThreshold)
+	authRoute.Delete("/facilities/:facility_id/skus/:sku_id", facilitySKUHandler.UnassignSKU)
+
+	// Stock Transaction routes
+	stockRepo := stock.NewStockRepository(db)
+	stockService := stock.NewStockService(stockRepo)
+	stockHandler := stock.NewStockHandler(stockService)
+	authRoute.Get("/stock/transactions", stockHandler.ListTransactions)
+	authRoute.Get("/stock/transactions/:id", stockHandler.GetTransactionByID)
+	authRoute.Post("/stock/transactions", stockHandler.CreateTransaction)
+	authRoute.Get("/stock/on-hand", stockHandler.ListOnHandStock)
+
+	// Dashboard routes
+	dashboardRepo := dashboard.NewDashboardRepository(db)
+	dashboardService := dashboard.NewDashboardService(dashboardRepo)
+	dashboardHandler := dashboard.NewDashboardHandler(dashboardService)
+	authRoute.Get("/dashboard/overview", dashboardHandler.GetOverview)
+	authRoute.Get("/dashboard/stock-movement", dashboardHandler.GetStockMovement)
+	authRoute.Get("/dashboard/top-inbound", dashboardHandler.GetTopInboundProducts)
+	authRoute.Get("/dashboard/top-outbound", dashboardHandler.GetTopOutboundProducts)
+	authRoute.Get("/dashboard/facility-stock", dashboardHandler.GetFacilityStock)
 }

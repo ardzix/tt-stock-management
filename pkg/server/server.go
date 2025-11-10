@@ -10,8 +10,12 @@ import (
 	"fmt"
 	"os"
 
+	_ "StockManagementServer/docs"
+
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
+
+	fiberSwagger "github.com/swaggo/fiber-swagger"
 )
 
 var ctx = context.Background()
@@ -36,6 +40,9 @@ func StartApp() error {
 			"msg": "pong!",
 		})
 	})
+
+	// Swagger documentation route
+	app.Get("/swagger/*", fiberSwagger.WrapHandler)
 
 	routes.Register(app)
 	err := seeder.SeedPermissions(app)

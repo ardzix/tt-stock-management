@@ -31,3 +31,13 @@ func (user *User) BeforeCreate(_ *gorm.DB) (err error) {
 
 	return nil
 }
+
+// GetCompanyID returns the user's company ID
+func (u *User) GetCompanyID() uuid.UUID {
+	return u.CompanyID
+}
+
+// GetID returns the user's ID
+func (u *User) GetID() uuid.UUID {
+	return u.ID
+}

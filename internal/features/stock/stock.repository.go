@@ -1,0 +1,227 @@
+package stock
+
+import (
+	"StockManagementServer/internal/model"
+	"context"
+	"errors"
+	"time"
+
+	"github.com/google/uuid"
+	"gorm.io/gorm"
+)
+
+type stockRepository struct {
+	db *gorm.DB
+}
+
+func NewStockRepository(db *gorm.DB) StockRepository {
+	return &stockRepository{db: db}
+}
+
+func (r *stockRepository) BeginTx(ctx context.Context) *gorm.DB {
+	return r.db.WithContext(ctx).Begin()
+}
+
+func (r *stockRepository) CreateTransaction(ctx context.Context, tx *gorm.DB, st *model.StockTransaction, lines []model.StockTransactionLine) error {
+	if err := tx.Create(st).Error; err != nil {
+		return err
+	}
+
+	for i := range lines {
+		lines[i].TransactionID = st.ID
+	}
+
+	return tx.Create(&lines).Error
+}
+
+func (r *stockRepository) FindTransactionByID(ctx context.Context, id uuid.UUID, companyID uuid.UUID) (*model.StockTransaction, error) {
+	var st model.StockTransaction
+	err := r.db.WithContext(ctx).
+		Preload("Lines.Facility").
+		Preload("Lines.SKU").
+		Where("id = ? AND company_id = ?", id, companyID).
+		First(&st).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &st, nil
+}
+
+func (r *stockRepository) FindByTrxNo(ctx context.Context, trxNo string, companyID uuid.UUID) (*model.StockTransaction, error) {
+	var st model.StockTransaction
+	err := r.db.WithContext(ctx).Where("trx_no = ? AND company_id = ?", trxNo, companyID).First(&st).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &st, nil
+}
+
+func (r *stockRepository) FindByIdempotencyKey(ctx context.Context, key string, companyID uuid.UUID) (*model.StockTransaction, error) {
+	var st model.StockTransaction
+	err := r.db.WithContext(ctx).
+		Preload("Lines.Facility").
+		Preload("Lines.SKU").
+		Where("idempotency_key = ? AND company_id = ?", key, companyID).
+		First(&st).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &st, nil
+}
+
+func (r *stockRepository) ListTransactions(ctx context.Context, companyID uuid.UUID, req *ListStockTransactionRequest) ([]model.StockTransaction, int64, error) {
+	var transactions []model.StockTransaction
+	var total int64
+
+	query := r.db.WithContext(ctx).Model(&model.StockTransaction{}).Where("company_id = ?", companyID)
+
+	if req.TrxType != "" {
+		query = query.Where("trx_type = ?", req.TrxType)
+	}
+
+	if req.DateFrom != "" {
+		query = query.Where("trx_date >= ?", req.DateFrom)
+	}
+
+	if req.DateTo != "" {
+		query = query.Where("trx_date <= ?", req.DateTo)
+	}
+
+	if req.FacilityID != "" {
+		facilityID, _ := uuid.Parse(req.FacilityID)
+		query = query.Joins("JOIN stock_transaction_lines ON stock_transaction_lines.transaction_id = stock_transactions.id").
+			Where("stock_transaction_lines.facility_id = ?", facilityID).
+			Distinct("stock_transactions.id")
+	}
+
+	if req.SKUID != "" {
+		skuID, _ := uuid.Parse(req.SKUID)
+		query = query.Joins("JOIN stock_transaction_lines ON stock_transaction_lines.transaction_id = stock_transactions.id").
+			Where("stock_transaction_lines.sku_id = ?", skuID).
+			Distinct("stock_transactions.id")
+	}
+
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	if req.Page < 1 {
+		req.Page = 1
+	}
+	if req.Limit < 1 {
+		req.Limit = 10
+	}
+
+	offset := (req.Page - 1) * req.Limit
+	err := r.db.WithContext(ctx).
+		Preload("Lines.Facility").
+		Preload("Lines.SKU").
+		Where("company_id = ?", companyID).
+		Offset(offset).Limit(req.Limit).
+		Order("trx_date DESC, created_at DESC").
+		Find(&transactions).Error
+
+	return transactions, total, err
+}
+
+func (r *stockRepository) GetOrCreateBalance(ctx context.Context, tx *gorm.DB, companyID, facilityID, skuID uuid.UUID) (*model.StockBalance, error) {
+	var balance model.StockBalance
+
+	// Use raw SQL for row locking (FOR UPDATE)
+	err := tx.Raw("SELECT * FROM stock_balances WHERE company_id = ? AND facility_id = ? AND sku_id = ? FOR UPDATE",
+		companyID, facilityID, skuID).Scan(&balance).Error
+
+	if err != nil || balance.ID == uuid.Nil {
+		// Record not found, create new
+		balance = model.StockBalance{
+			CompanyID:  companyID,
+			FacilityID: facilityID,
+			SKUID:      skuID,
+			OnHandQty:  0,
+		}
+		if err := tx.Create(&balance).Error; err != nil {
+			return nil, err
+		}
+		return &balance, nil
+	}
+
+	return &balance, nil
+}
+
+func (r *stockRepository) UpdateBalance(ctx context.Context, tx *gorm.DB, balance *model.StockBalance) error {
+	balance.UpdatedAt = time.Now()
+	return tx.Save(balance).Error
+}
+
+func (r *stockRepository) ListOnHandStock(ctx context.Context, companyID uuid.UUID, req *OnHandStockRequest) ([]OnHandStockResponse, int64, error) {
+	var results []OnHandStockResponse
+	var total int64
+
+	query := r.db.WithContext(ctx).
+		Table("stock_balances").
+		Select(`
+			stock_balances.facility_id,
+			facilities.name as facility_name,
+			stock_balances.sku_id,
+			skus.sku_code,
+			skus.name as sku_name,
+			stock_balances.on_hand_qty,
+			COALESCE(facility_skus.low_stock_threshold, 0) as low_stock_threshold,
+			CASE 
+				WHEN stock_balances.on_hand_qty = 0 THEN 'out_of_stock'
+				WHEN stock_balances.on_hand_qty <= COALESCE(facility_skus.low_stock_threshold, 0) THEN 'low'
+				ELSE 'available'
+			END as status,
+			stock_balances.updated_at
+		`).
+		Joins("JOIN facilities ON facilities.id = stock_balances.facility_id").
+		Joins("JOIN skus ON skus.id = stock_balances.sku_id").
+		Joins("LEFT JOIN facility_skus ON facility_skus.facility_id = stock_balances.facility_id AND facility_skus.sku_id = stock_balances.sku_id").
+		Where("stock_balances.company_id = ?", companyID)
+
+	if req.FacilityID != "" {
+		facilityID, _ := uuid.Parse(req.FacilityID)
+		query = query.Where("stock_balances.facility_id = ?", facilityID)
+	}
+
+	if req.SKUID != "" {
+		skuID, _ := uuid.Parse(req.SKUID)
+		query = query.Where("stock_balances.sku_id = ?", skuID)
+	}
+
+	if req.Status != "" {
+		switch req.Status {
+		case "out_of_stock":
+			query = query.Where("stock_balances.on_hand_qty = 0")
+		case "low":
+			query = query.Where("stock_balances.on_hand_qty > 0 AND stock_balances.on_hand_qty <= COALESCE(facility_skus.low_stock_threshold, 0)")
+		case "available":
+			query = query.Where("stock_balances.on_hand_qty > COALESCE(facility_skus.low_stock_threshold, 0)")
+		}
+	}
+
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	if req.Page < 1 {
+		req.Page = 1
+	}
+	if req.Limit < 1 {
+		req.Limit = 10
+	}
+
+	offset := (req.Page - 1) * req.Limit
+	err := query.Offset(offset).Limit(req.Limit).Order("stock_balances.updated_at DESC").Scan(&results).Error
+
+	return results, total, err
+}

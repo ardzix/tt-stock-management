@@ -1,0 +1,565 @@
+{
+	"info": {
+		"_postman_id": "1756add6-617f-42a8-a377-4c2abae833d5",
+		"name": "Base API",
+		"description": "Complete API collection including authentication, companies, users, roles and permissions",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "27507571"
+	},
+	"item": [
+		{
+			"name": "Authentication",
+			"item": [
+				{
+					"name": "Login",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"exec": [
+									"const jsonPayload = {",
+									"    email: \"admin@transtrack.co\",",
+									"    password: \"Password123@\"",
+									"};",
+									"",
+									"const keyString = \"NNlMnxCPXasWrnQNcxilfmWvwUAhNLtT\";",
+									"",
+									"function strToUint8(str) {",
+									"    return new TextEncoder().encode(str);",
+									"}",
+									"",
+									"function uint8ToBase64(buffer) {",
+									"    return btoa(String.fromCharCode(...new Uint8Array(buffer)));",
+									"}",
+									"",
+									"(async () => {",
+									"    try {",
+									"        const keyData = strToUint8(keyString);",
+									"        const plaintext = JSON.stringify(jsonPayload);",
+									"        const plaintextBytes = strToUint8(plaintext);",
+									"",
+									"        const key = await crypto.subtle.importKey(",
+									"            \"raw\",",
+									"            keyData,",
+									"            { name: \"AES-GCM\" },",
+									"            false,",
+									"            [\"encrypt\"]",
+									"        );",
+									"",
+									"        const nonce = crypto.getRandomValues(new Uint8Array(12));",
+									"",
+									"        const ciphertext = await crypto.subtle.encrypt(",
+									"            {",
+									"                name: \"AES-GCM\",",
+									"                iv: nonce",
+									"            },",
+									"            key,",
+									"            plaintextBytes",
+									"        );",
+									"",
+									"        const encryptedBytes = new Uint8Array(ciphertext);",
+									"        const combined = new Uint8Array(nonce.length + encryptedBytes.length);",
+									"        combined.set(nonce);",
+									"        combined.set(encryptedBytes, nonce.length);",
+									"",
+									"        const encryptedBase64 = uint8ToBase64(combined);",
+									"        pm.environment.set(\"encrypted_keys\", encryptedBase64);",
+									"",
+									"        console.log(\"Encrypted JSON (base64):\", encryptedBase64);",
+									"    } catch (err) {",
+									"        console.error(\"Encryption failed:\", err);",
+									"    }",
+									"})();"
+								],
+								"type": "text/javascript",
+								"packages": {},
+								"requests": {}
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"    var jsonData = JSON.parse(responseBody);",
+									"    pm.environment.set(\"token\", jsonData.data.access_token);",
+									"    pm.environment.set(\"refresh_token\", jsonData.data.refresh_token);",
+									"});"
+								],
+								"type": "text/javascript",
+								"packages": {},
+								"requests": {}
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"payload\": \"{{encrypted_keys}}\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/auth/login",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"auth",
+								"login"
+							]
+						}
+					},
+					"response": [
+						{
+							"name": "Login",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n\t\"payload\": \"{{encrypted_keys}}\"\n}"
+								},
+								"url": {
+									"raw": "{{base_url}}/api/v1/auth/login",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"v1",
+										"auth",
+										"login"
+									]
+								}
+							},
+							"status": "OK",
+							"code": 200,
+							"_postman_previewlanguage": "",
+							"header": [
+								{
+									"key": "Date",
+									"value": "Mon, 10 Nov 2025 09:40:06 GMT"
+								},
+								{
+									"key": "Content-Type",
+									"value": "application/json"
+								},
+								{
+									"key": "Content-Length",
+									"value": "751"
+								},
+								{
+									"key": "X-Ratelimit-Limit",
+									"value": "5"
+								},
+								{
+									"key": "X-Ratelimit-Remaining",
+									"value": "5"
+								},
+								{
+									"key": "X-Ratelimit-Reset",
+									"value": "300"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"code\": 200,\n    \"success\": true,\n    \"message\": \"login success\",\n    \"data\": {\n        \"access_token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImFkbWluQHRyYW5zdHJhY2suY28iLCJleHAiOjE3NjI4NTQwMDYsImlhdCI6MTc2Mjc2NzYwNiwicm9sZV9pZCI6IjcxYWZhZjQ3LTJmY2ItNGExYS1iYmJlLWFiZjAxNmMyNDVkNCIsInVzZXJfaWQiOiJlOTVmMzRiZi03YTk1LTQyY2ItYTZmYy0wYjE5OGUwMjgwODMifQ.pgBDT-3vHUT6rTk39U7aQrJZHiYBqijvPW-pk0SY99k\",\n        \"refresh_token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImFkbWluQHRyYW5zdHJhY2suY28iLCJleHAiOjE3NjMwMjY4MDYsImlhdCI6MTc2Mjc2NzYwNiwicm9sZV9pZCI6IjcxYWZhZjQ3LTJmY2ItNGExYS1iYmJlLWFiZjAxNmMyNDVkNCIsInVzZXJfaWQiOiJlOTVmMzRiZi03YTk1LTQyY2ItYTZmYy0wYjE5OGUwMjgwODMifQ.b2UdcXgW_h5sUp_sOUcKZovJiwi9VWXVv-emlTLfcWY\",\n        \"expires_in\": 86400,\n        \"token_type\": \"Bearer\"\n    },\n    \"error\": null\n}"
+						}
+					]
+				},
+				{
+					"name": "Refresh Token",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"    var jsonData = JSON.parse(responseBody);",
+									"    pm.environment.set(\"token\", jsonData.data.access_token);",
+									"    pm.environment.set(\"refresh_token\", jsonData.data.refresh_token);",
+									"});"
+								],
+								"type": "text/javascript",
+								"packages": {},
+								"requests": {}
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"refresh_token\": \"{{refresh_token}}\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/auth/refresh-token",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"auth",
+								"refresh-token"
+							]
+						}
+					},
+					"response": [
+						{
+							"name": "Refresh Token",
+							"originalRequest": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"refresh_token\": \"{{refresh_token}}\"\n}"
+								},
+								"url": {
+									"raw": "{{base_url}}/api/v1/auth/refresh-token",
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"api",
+										"v1",
+										"auth",
+										"refresh-token"
+									]
+								}
+							},
+							"status": "OK",
+							"code": 200,
+							"_postman_previewlanguage": "",
+							"header": [
+								{
+									"key": "Date",
+									"value": "Mon, 10 Nov 2025 08:53:38 GMT"
+								},
+								{
+									"key": "Content-Type",
+									"value": "application/json"
+								},
+								{
+									"key": "Content-Length",
+									"value": "745"
+								},
+								{
+									"key": "X-Ratelimit-Limit",
+									"value": "5"
+								},
+								{
+									"key": "X-Ratelimit-Remaining",
+									"value": "4"
+								},
+								{
+									"key": "X-Ratelimit-Reset",
+									"value": "287"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"code\": 200,\n    \"success\": true,\n    \"message\": \"Success\",\n    \"data\": {\n        \"access_token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImFkbWluQHRyYW5zdHJhY2suY28iLCJleHAiOjE3NjI4NTEyMTgsImlhdCI6MTc2Mjc2NDgxOCwicm9sZV9pZCI6ImNiMjRhZTBmLTQ2NWYtNGVmYi04MmMwLTgxNzM0NDNlNGJiMiIsInVzZXJfaWQiOiJiYTBkOWEyYy03YTI0LTQzNDEtYWI1ZC03YjBjOTUwODA2Y2IifQ.eXkAZ7cz9e00uWAEXUj1cpask80v_tLaoXuMPd_DcJc\",\n        \"refresh_token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImFkbWluQHRyYW5zdHJhY2suY28iLCJleHAiOjE3NjI4NTEyMTgsImlhdCI6MTc2Mjc2NDgxOCwicm9sZV9pZCI6ImNiMjRhZTBmLTQ2NWYtNGVmYi04MmMwLTgxNzM0NDNlNGJiMiIsInVzZXJfaWQiOiJiYTBkOWEyYy03YTI0LTQzNDEtYWI1ZC03YjBjOTUwODA2Y2IifQ.jajavjLtPDAlWlGXnqpbv_-jMqCvvBowTxCRAginlMM\",\n        \"expires_in\": 86400,\n        \"token_type\": \"Bearer\"\n    },\n    \"error\": null\n}"
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "Roles",
+			"item": [
+				{
+					"name": "Create Role",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"name\": \"Admin\",\n\t\"description\": \"Administrator Role\",\n\t\"company_id\": \"{{company_id}}\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/roles",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"roles"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "List Roles",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/roles",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"roles"
+							]
+						}
+					},
+					"response": []
+				}
+			],
+			"auth": {
+				"type": "bearer",
+				"bearer": [
+					{
+						"key": "token",
+						"value": "{{token}}",
+						"type": "string"
+					}
+				]
+			},
+			"event": [
+				{
+					"listen": "prerequest",
+					"script": {
+						"type": "text/javascript",
+						"packages": {},
+						"requests": {},
+						"exec": [
+							""
+						]
+					}
+				},
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"packages": {},
+						"requests": {},
+						"exec": [
+							""
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "Permissions",
+			"item": [
+				{
+					"name": "List Permissions",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/permissions",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"permissions"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Assign Permission to Role",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"role_id\": \"{{role_id}}\",\n\t\"permission_id\": \"{{permission_id}}\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/permissions",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"permissions"
+							]
+						}
+					},
+					"response": []
+				}
+			],
+			"event": [
+				{
+					"listen": "prerequest",
+					"script": {
+						"type": "text/javascript",
+						"packages": {},
+						"requests": {},
+						"exec": [
+							""
+						]
+					}
+				},
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"packages": {},
+						"requests": {},
+						"exec": [
+							""
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "Companies",
+			"item": [
+				{
+					"name": "Create Company",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"name\": \"Example Company\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/companies",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"companies"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Users",
+			"item": [
+				{
+					"name": "List",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/users",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"users"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		}
+	],
+	"auth": {
+		"type": "bearer",
+		"bearer": [
+			{
+				"key": "token",
+				"value": "{{token}}",
+				"type": "string"
+			}
+		]
+	},
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"requests": {},
+				"exec": [
+					""
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"requests": {},
+				"exec": [
+					""
+				]
+			}
+		}
+	]
+}
