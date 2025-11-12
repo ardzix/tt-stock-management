@@ -7,14 +7,12 @@ import (
 	"StockManagementServer/internal/routes"
 	"StockManagementServer/pkg/helper"
 	"context"
-	"fmt"
 	"os"
 
 	_ "StockManagementServer/docs"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
-
 	fiberSwagger "github.com/swaggo/fiber-swagger"
 )
 
@@ -24,7 +22,7 @@ func StartApp() error {
 	config.InitDatabase()
 	config.InitCache(ctx)
 	config.InitAWS()
-	app := fiber.New()
+	app := fiber.New() 
 	app.Use(
 		cors.New(cors.Config{
 			AllowOrigins: "*",
@@ -41,7 +39,7 @@ func StartApp() error {
 		})
 	})
 
-	// Swagger documentation route
+	// Swagger documentation route - HARUS didefinisikan sebelum routes.Register
 	app.Get("/swagger/*", fiberSwagger.WrapHandler)
 
 	routes.Register(app)
@@ -61,6 +59,5 @@ func StartApp() error {
 		port = "9000"
 	}
 
-	fmt.Println("Server running on port " + port)
 	return app.Listen(":" + port)
 }
