@@ -1,6 +1,6 @@
 # Build stage
-# Using latest to get Go 1.24+ support, with auto toolchain for go1.25.4
-FROM golang:latest-alpine AS builder
+# Using alpine tag (latest) with auto toolchain to download go1.25.4 if needed
+FROM golang:alpine AS builder
 
 # Install build dependencies
 RUN apk add --no-cache git ca-certificates tzdata curl
