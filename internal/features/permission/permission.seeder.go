@@ -72,6 +72,12 @@ func SeedPermissions(app *fiber.App) error {
 
 	file, err := os.Open("./.ignore-permission")
 	if err != nil {
+		// File is optional, if it doesn't exist, skip custom permissions
+		if os.IsNotExist(err) {
+			fmt.Println("No .ignore-permission file found, skipping custom permissions...")
+			fmt.Println("Seeding Completed...")
+			return nil
+		}
 		helper.Exception(err)
 		return err
 	}
