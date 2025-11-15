@@ -1,15 +1,20 @@
 # Build stage
-FROM golang:1.23-alpine AS builder
+# Using latest to get Go 1.24+ support, with auto toolchain for go1.25.4
+FROM golang:latest-alpine AS builder
 
 # Install build dependencies
-RUN apk add --no-cache git ca-certificates tzdata
+RUN apk add --no-cache git ca-certificates tzdata curl
 
 WORKDIR /app
+
+# Set GOTOOLCHAIN to auto to allow automatic toolchain download
+# This will download go1.25.4 if the base image doesn't have it
+ENV GOTOOLCHAIN=auto
 
 # Copy go mod files
 COPY go.mod go.sum ./
 
-# Download dependencies
+# Download dependencies (Go will automatically download required toolchain if needed)
 RUN go mod download
 
 # Copy source code
