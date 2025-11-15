@@ -47,8 +47,6 @@ COPY --from=builder /app/stock-management .
 # Using RUN instead of COPY to handle optional file
 RUN touch .env
 
-# Expose port
-EXPOSE 9000
 
 # Run the application
 CMD ["./stock-management", "start"]
