@@ -104,7 +104,6 @@ pipeline {
                                 --replicas 1 \
                                 --network production \
                                 --env-file /root/tt-stock-management/.env \
-                                --publish published=9000,target=9000 \
                                 --restart-condition on-failure \
                                 --restart-delay 5s \
                                 --restart-max-attempts 3 \
