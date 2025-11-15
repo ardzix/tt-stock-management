@@ -17,8 +17,17 @@ COPY go.mod go.sum ./
 # Download dependencies (Go will automatically download required toolchain if needed)
 RUN go mod download
 
-# Copy source code
+# Copy source code (including docs folder)
 COPY . .
+
+# Install swag CLI and generate Swagger docs if docs.go doesn't exist
+# This is a fallback - docs folder should already be in the repo
+RUN if [ ! -f "docs/docs.go" ]; then \
+        go install github.com/swaggo/swag/cmd/swag@latest && \
+        export PATH="${PATH}:$(go env GOPATH)/bin" && \
+        swag init -g main.go --output docs || \
+        echo "Warning: Swagger docs generation failed"; \
+    fi
 
 # Build the application
 RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o /app/stock-management ./main.go

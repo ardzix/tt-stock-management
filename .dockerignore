@@ -4,7 +4,7 @@
 
 # Documentation
 *.md
-docs/
+# docs/ - Keep docs folder as it's needed for build
 
 # Test files
 *_test.go
