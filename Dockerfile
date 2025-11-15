@@ -43,8 +43,9 @@ WORKDIR /root/
 # Copy the binary from builder
 COPY --from=builder /app/stock-management .
 
-# Copy .env file (will be overridden during deployment)
-COPY --from=builder /app/.env.example .env 2>/dev/null || touch .env
+# Create .env file (will be overridden during deployment with actual .env file)
+# Using RUN instead of COPY to handle optional file
+RUN touch .env
 
 # Expose port
 EXPOSE 9000
