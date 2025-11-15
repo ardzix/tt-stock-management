@@ -91,6 +91,8 @@ func (r *skuRepository) Delete(ctx context.Context, id uuid.UUID) error {
 // HasStock checks if SKU has any stock in any facility for the given company
 func (r *skuRepository) HasStock(ctx context.Context, skuID uuid.UUID, companyID uuid.UUID) (bool, error) {
 	var count int64
+	// Use snake_case column names (PostgreSQL convention)
+	// GORM will map these correctly in production with PostgreSQL
 	err := r.db.WithContext(ctx).Model(&model.StockBalance{}).
 		Where("sku_id = ? AND company_id = ? AND on_hand_qty > 0", skuID, companyID).
 		Count(&count).Error

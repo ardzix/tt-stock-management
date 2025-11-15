@@ -61,5 +61,5 @@ func init() {
 		logger.Fatal("Failed to create migration file: %v", err)
 	}
 
-	logger.Info(fmt.Sprintf("✅ Database migration successfully created at %s.", filePath))
+	logger.Info("✅ Database migration successfully created at %s.", filePath)
 }

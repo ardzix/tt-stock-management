@@ -53,6 +53,10 @@ func (s *facilityService) GetByID(ctx context.Context, id uuid.UUID, companyID u
 }
 
 func (s *facilityService) List(ctx context.Context, companyID uuid.UUID, req *ListFacilityRequest) (*ListFacilityResponse, error) {
+	// Store original values before repository modifies them
+	originalPage := req.Page
+	originalLimit := req.Limit
+	
 	facilities, total, err := s.repo.List(ctx, companyID, req)
 	if err != nil {
 		return nil, err
@@ -63,16 +67,22 @@ func (s *facilityService) List(ctx context.Context, companyID uuid.UUID, req *Li
 		responses = append(responses, *ToFacilityResponse(&f))
 	}
 
-	totalPages := int(total) / req.Limit
-	if int(total)%req.Limit > 0 {
+	// Use the limit from request (may have been modified by repository)
+	limit := req.Limit
+	if limit < 1 {
+		limit = 10 // Default limit
+	}
+	
+	totalPages := int(total) / limit
+	if int(total)%limit > 0 {
 		totalPages++
 	}
 
 	return &ListFacilityResponse{
 		Data:       responses,
 		Total:      total,
-		Page:       req.Page,
-		Limit:      req.Limit,
+		Page:       originalPage,
+		Limit:      originalLimit,
 		TotalPages: totalPages,
 	}, nil
 }

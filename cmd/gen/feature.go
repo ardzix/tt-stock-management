@@ -80,7 +80,7 @@ type IRepository interface {
 		logger.Fatal("Failed to create interface file: %v", err)
 	}
 
-	logger.Info(fmt.Sprintf("✅ %s feature interface successfully created at %s.", name, filePath))
+	logger.Info("✅ %s feature interface successfully created at %s.", name, filePath)
 }
 
 func generateFeatHandler(name string) {
@@ -141,7 +141,7 @@ func (h *%[2]sHandler) Index(ctx *fiber.Ctx) error {
 		logger.Fatal("Failed to create migration file: %v", err)
 	}
 
-	logger.Info(fmt.Sprintf("✅ %s feature handler successfully created at %s.", name, filePath))
+	logger.Info("✅ %s feature handler successfully created at %s.", name, filePath)
 }
 
 func generateFeatRequest(name string) {
@@ -185,7 +185,7 @@ type %[2]sRequest struct {
 		logger.Fatal("Failed to create request file: %v", err)
 	}
 
-	logger.Info(fmt.Sprintf("✅ %s feature request successfully created at %s.", name, filePath))
+	logger.Info("✅ %s feature request successfully created at %s.", name, filePath)
 }
 
 func generateFeatRepository(name string) {
@@ -250,7 +250,7 @@ func (repo *%[2]sRepository) Delete(id uint) error {
 		logger.Fatal("Failed to create repository file: %v", err)
 	}
 
-	logger.Info(fmt.Sprintf("✅ %s feature repository successfully created at %s.", name, filePath))
+	logger.Info("✅ %s feature repository successfully created at %s.", name, filePath)
 }
 
 func generateFeatService(name string) {
@@ -299,7 +299,7 @@ func New%[2]sService() IService {
 		logger.Fatal("Failed to create service file: %v", err)
 	}
 
-	logger.Info(fmt.Sprintf("✅ %s feature service successfully created at %s.", name, filePath))
+	logger.Info("✅ %s feature service successfully created at %s.", name, filePath)
 }
 
 func generateFeatResponse(name string) {
@@ -326,5 +326,5 @@ type %[2]sResponse struct {
 		logger.Fatal("Failed to create response file: %v", err)
 	}
 
-	logger.Info(fmt.Sprintf("✅ %s feature response successfully created at %s.", name, filePath))
+	logger.Info("✅ %s feature response successfully created at %s.", name, filePath)
 }

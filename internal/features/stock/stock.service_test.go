@@ -1,0 +1,299 @@
+package stock
+
+import (
+	"StockManagementServer/internal/model"
+	"context"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+	"gorm.io/gorm"
+)
+
+// MockStockRepository is a mock implementation of StockRepository
+type MockStockRepository struct {
+	mock.Mock
+}
+
+func (m *MockStockRepository) CreateTransaction(ctx context.Context, tx *gorm.DB, st *model.StockTransaction, lines []model.StockTransactionLine) error {
+	args := m.Called(ctx, tx, st, lines)
+	return args.Error(0)
+}
+
+func (m *MockStockRepository) FindTransactionByID(ctx context.Context, id uuid.UUID, companyID uuid.UUID) (*model.StockTransaction, error) {
+	args := m.Called(ctx, id, companyID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*model.StockTransaction), args.Error(1)
+}
+
+func (m *MockStockRepository) FindByTrxNo(ctx context.Context, trxNo string, companyID uuid.UUID) (*model.StockTransaction, error) {
+	args := m.Called(ctx, trxNo, companyID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*model.StockTransaction), args.Error(1)
+}
+
+func (m *MockStockRepository) FindByIdempotencyKey(ctx context.Context, key string, companyID uuid.UUID) (*model.StockTransaction, error) {
+	args := m.Called(ctx, key, companyID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*model.StockTransaction), args.Error(1)
+}
+
+func (m *MockStockRepository) ListTransactions(ctx context.Context, companyID uuid.UUID, req *ListStockTransactionRequest) ([]model.StockTransaction, int64, error) {
+	args := m.Called(ctx, companyID, req)
+	if args.Get(0) == nil {
+		return nil, args.Get(1).(int64), args.Error(2)
+	}
+	return args.Get(0).([]model.StockTransaction), args.Get(1).(int64), args.Error(2)
+}
+
+func (m *MockStockRepository) GetOrCreateBalance(ctx context.Context, tx *gorm.DB, companyID, facilityID, skuID uuid.UUID) (*model.StockBalance, error) {
+	args := m.Called(ctx, tx, companyID, facilityID, skuID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*model.StockBalance), args.Error(1)
+}
+
+func (m *MockStockRepository) UpdateBalance(ctx context.Context, tx *gorm.DB, balance *model.StockBalance) error {
+	args := m.Called(ctx, tx, balance)
+	return args.Error(0)
+}
+
+func (m *MockStockRepository) ListOnHandStock(ctx context.Context, companyID uuid.UUID, req *OnHandStockRequest) ([]OnHandStockResponse, int64, error) {
+	args := m.Called(ctx, companyID, req)
+	if args.Get(0) == nil {
+		return nil, args.Get(1).(int64), args.Error(2)
+	}
+	return args.Get(0).([]OnHandStockResponse), args.Get(1).(int64), args.Error(2)
+}
+
+func (m *MockStockRepository) BeginTx(ctx context.Context) *gorm.DB {
+	args := m.Called(ctx)
+	if args.Get(0) == nil {
+		// Return a mock gorm.DB that can be used for testing
+		return &gorm.DB{}
+	}
+	return args.Get(0).(*gorm.DB)
+}
+
+func TestNewStockService(t *testing.T) {
+	mockRepo := new(MockStockRepository)
+	service := NewStockService(mockRepo)
+	assert.NotNil(t, service)
+}
+
+func TestStockService_GetTransactionByID(t *testing.T) {
+	trxID := uuid.New()
+	companyID := uuid.New()
+	tests := []struct {
+		name          string
+		id            uuid.UUID
+		companyID     uuid.UUID
+		setupMock     func(*MockStockRepository)
+		expectedError string
+	}{
+		{
+			name:      "success get transaction by ID",
+			id:        trxID,
+			companyID: companyID,
+			setupMock: func(m *MockStockRepository) {
+				trx := &model.StockTransaction{
+					ID:       trxID,
+					CompanyID: companyID,
+					TrxNo:    "IN-20240101-12345",
+					TrxType:  model.TrxTypeIn,
+					TrxDate:  time.Now(),
+				}
+				m.On("FindTransactionByID", mock.Anything, trxID, companyID).Return(trx, nil)
+			},
+			expectedError: "",
+		},
+		{
+			name:      "error transaction not found",
+			id:        trxID,
+			companyID: companyID,
+			setupMock: func(m *MockStockRepository) {
+				m.On("FindTransactionByID", mock.Anything, trxID, companyID).Return(nil, nil)
+			},
+			expectedError: "transaction not found",
+		},
+		{
+			name:      "error from repository",
+			id:        trxID,
+			companyID: companyID,
+			setupMock: func(m *MockStockRepository) {
+				m.On("FindTransactionByID", mock.Anything, trxID, companyID).Return(nil, assert.AnError)
+			},
+			expectedError: "assert.AnError general error for testing",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mockRepo := new(MockStockRepository)
+			tt.setupMock(mockRepo)
+
+			service := NewStockService(mockRepo)
+			result, err := service.GetTransactionByID(context.Background(), tt.id, tt.companyID)
+
+			if tt.expectedError != "" {
+				assert.Error(t, err)
+				assert.Contains(t, err.Error(), tt.expectedError)
+				assert.Nil(t, result)
+			} else {
+				assert.NoError(t, err)
+				assert.NotNil(t, result)
+				assert.Equal(t, trxID, result.ID)
+			}
+
+			mockRepo.AssertExpectations(t)
+		})
+	}
+}
+
+func TestStockService_ListTransactions(t *testing.T) {
+	companyID := uuid.New()
+	tests := []struct {
+		name          string
+		companyID     uuid.UUID
+		req           *ListStockTransactionRequest
+		setupMock     func(*MockStockRepository)
+		expectedError string
+		expectedTotal int64
+	}{
+		{
+			name:      "success list transactions",
+			companyID: companyID,
+			req: &ListStockTransactionRequest{
+				Page:  1,
+				Limit: 10,
+			},
+			setupMock: func(m *MockStockRepository) {
+				transactions := []model.StockTransaction{
+					{
+						ID:       uuid.New(),
+						CompanyID: companyID,
+						TrxNo:    "IN-20240101-12345",
+						TrxType:  model.TrxTypeIn,
+						TrxDate:  time.Now(),
+					},
+				}
+				m.On("ListTransactions", mock.Anything, companyID, mock.Anything).Return(transactions, int64(1), nil)
+			},
+			expectedError: "",
+			expectedTotal: 1,
+		},
+		{
+			name:      "error from repository",
+			companyID: companyID,
+			req: &ListStockTransactionRequest{
+				Page:  1,
+				Limit: 10,
+			},
+			setupMock: func(m *MockStockRepository) {
+				m.On("ListTransactions", mock.Anything, companyID, mock.Anything).Return(nil, int64(0), assert.AnError)
+			},
+			expectedError: "assert.AnError general error for testing",
+			expectedTotal: 0,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mockRepo := new(MockStockRepository)
+			tt.setupMock(mockRepo)
+
+			service := NewStockService(mockRepo)
+			result, err := service.ListTransactions(context.Background(), tt.companyID, tt.req)
+
+			if tt.expectedError != "" {
+				assert.Error(t, err)
+				assert.Contains(t, err.Error(), tt.expectedError)
+				assert.Nil(t, result)
+			} else {
+				assert.NoError(t, err)
+				assert.NotNil(t, result)
+				assert.Equal(t, tt.expectedTotal, result.Total)
+			}
+
+			mockRepo.AssertExpectations(t)
+		})
+	}
+}
+
+func TestStockService_ListOnHandStock(t *testing.T) {
+	companyID := uuid.New()
+	tests := []struct {
+		name          string
+		companyID     uuid.UUID
+		req           *OnHandStockRequest
+		setupMock     func(*MockStockRepository)
+		expectedError string
+		expectedTotal int64
+	}{
+		{
+			name:      "success list on hand stock",
+			companyID: companyID,
+			req: &OnHandStockRequest{
+				Page:  1,
+				Limit: 10,
+			},
+			setupMock: func(m *MockStockRepository) {
+				results := []OnHandStockResponse{
+					{
+						FacilityID: uuid.New(),
+						SKUID:      uuid.New(),
+						OnHandQty:  100.0,
+					},
+				}
+				m.On("ListOnHandStock", mock.Anything, companyID, mock.Anything).Return(results, int64(1), nil)
+			},
+			expectedError: "",
+			expectedTotal: 1,
+		},
+		{
+			name:      "error from repository",
+			companyID: companyID,
+			req: &OnHandStockRequest{
+				Page:  1,
+				Limit: 10,
+			},
+			setupMock: func(m *MockStockRepository) {
+				m.On("ListOnHandStock", mock.Anything, companyID, mock.Anything).Return(nil, int64(0), assert.AnError)
+			},
+			expectedError: "assert.AnError general error for testing",
+			expectedTotal: 0,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mockRepo := new(MockStockRepository)
+			tt.setupMock(mockRepo)
+
+			service := NewStockService(mockRepo)
+			result, err := service.ListOnHandStock(context.Background(), tt.companyID, tt.req)
+
+			if tt.expectedError != "" {
+				assert.Error(t, err)
+				assert.Contains(t, err.Error(), tt.expectedError)
+				assert.Nil(t, result)
+			} else {
+				assert.NoError(t, err)
+				assert.NotNil(t, result)
+				assert.Equal(t, tt.expectedTotal, result.Total)
+			}
+
+			mockRepo.AssertExpectations(t)
+		})
+	}
+}
+

@@ -68,5 +68,5 @@ func init() {
 		logger.Fatal("Failed to create migration file: %v", err)
 	}
 
-	logger.Info(fmt.Sprintf("✅ Database seed successfully created at %s.", filePath))
+	logger.Info("✅ Database seed successfully created at %s.", filePath)
 }

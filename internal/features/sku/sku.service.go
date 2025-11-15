@@ -55,6 +55,10 @@ func (s *skuService) GetByID(ctx context.Context, id uuid.UUID) (*SKUResponse, e
 }
 
 func (s *skuService) List(ctx context.Context, req *ListSKURequest) (*ListSKUResponse, error) {
+	// Store original values before repository modifies them
+	originalPage := req.Page
+	originalLimit := req.Limit
+	
 	skus, total, err := s.repo.List(ctx, req)
 	if err != nil {
 		return nil, err
@@ -65,16 +69,22 @@ func (s *skuService) List(ctx context.Context, req *ListSKURequest) (*ListSKURes
 		skuResponses = append(skuResponses, *ToSKUResponse(&sku))
 	}
 
-	totalPages := int(total) / req.Limit
-	if int(total)%req.Limit > 0 {
+	// Use the limit from request (may have been modified by repository)
+	limit := req.Limit
+	if limit < 1 {
+		limit = 10 // Default limit
+	}
+	
+	totalPages := int(total) / limit
+	if int(total)%limit > 0 {
 		totalPages++
 	}
 
 	return &ListSKUResponse{
 		Data:       skuResponses,
 		Total:      total,
-		Page:       req.Page,
-		Limit:      req.Limit,
+		Page:       originalPage,
+		Limit:      originalLimit,
 		TotalPages: totalPages,
 	}, nil
 }
