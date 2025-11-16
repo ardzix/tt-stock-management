@@ -21,6 +21,18 @@ func NewCompanyHandler() IHandler {
 	}
 }
 
+// Index godoc
+// @Summary List all companies
+// @Description Get a paginated list of companies. This endpoint is public and does not require authentication.
+// @Tags Company
+// @Produce json
+// @Param page query int false "Page number" default(1)
+// @Param page_size query int false "Items per page" default(10)
+// @Param search_value query string false "Search value"
+// @Success 200 {object} helper.Response
+// @Failure 400 {object} helper.Response
+// @Failure 500 {object} helper.Response
+// @Router /api/v1/companies [get]
 func (h *CompanyHandler) Index(ctx *fiber.Ctx) error {
 	request := &helper.PaginationRequest{}
 	if err := ctx.QueryParser(request); err != nil {
@@ -59,6 +71,18 @@ func (h *CompanyHandler) Index(ctx *fiber.Ctx) error {
 	})
 }
 
+// Store godoc
+// @Summary Create a new company
+// @Description Create a new company
+// @Tags Company
+// @Accept json
+// @Produce json
+// @Param request body CreateCompanyRequest true "Company data"
+// @Success 200 {object} helper.Response
+// @Failure 400 {object} helper.Response
+// @Failure 500 {object} helper.Response
+// @Security BearerAuth
+// @Router /api/v1/companies [post]
 func (h *CompanyHandler) Store(ctx *fiber.Ctx) error {
 	// validate request
 	request := &CreateCompanyRequest{}
@@ -100,6 +124,18 @@ func (h *CompanyHandler) Store(ctx *fiber.Ctx) error {
 	})
 }
 
+// Show godoc
+// @Summary Get company by ID
+// @Description Get details of a specific company
+// @Tags Company
+// @Produce json
+// @Param id path string true "Company ID"
+// @Success 200 {object} helper.Response
+// @Failure 400 {object} helper.Response
+// @Failure 404 {object} helper.Response
+// @Failure 500 {object} helper.Response
+// @Security BearerAuth
+// @Router /api/v1/companies/{id} [get]
 func (h *CompanyHandler) Show(ctx *fiber.Ctx) error {
 	id, err := uuid.Parse(ctx.Params("id"))
 	if err != nil {
@@ -139,6 +175,20 @@ func (h *CompanyHandler) Show(ctx *fiber.Ctx) error {
 	})
 }
 
+// Update godoc
+// @Summary Update a company
+// @Description Update an existing company
+// @Tags Company
+// @Accept json
+// @Produce json
+// @Param id path string true "Company ID"
+// @Param request body UpdateCompanyRequest true "Updated company data"
+// @Success 200 {object} helper.Response
+// @Failure 400 {object} helper.Response
+// @Failure 404 {object} helper.Response
+// @Failure 500 {object} helper.Response
+// @Security BearerAuth
+// @Router /api/v1/companies/{id} [put]
 func (h *CompanyHandler) Update(ctx *fiber.Ctx) error {
 	id, err := uuid.Parse(ctx.Params("id"))
 	if err != nil {
@@ -197,6 +247,18 @@ func (h *CompanyHandler) Update(ctx *fiber.Ctx) error {
 	})
 }
 
+// Delete godoc
+// @Summary Delete a company
+// @Description Delete a company by ID
+// @Tags Company
+// @Produce json
+// @Param id path string true "Company ID"
+// @Success 200 {object} helper.Response
+// @Failure 400 {object} helper.Response
+// @Failure 404 {object} helper.Response
+// @Failure 500 {object} helper.Response
+// @Security BearerAuth
+// @Router /api/v1/companies/{id} [delete]
 func (h *CompanyHandler) Delete(ctx *fiber.Ctx) error {
 	id, err := uuid.Parse(ctx.Params("id"))
 	if err != nil {

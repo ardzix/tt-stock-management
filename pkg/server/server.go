@@ -2,7 +2,8 @@ package server
 
 import (
 	"StockManagementServer/internal/config"
-	seeder "StockManagementServer/internal/features/permission"
+	permissionSeeder "StockManagementServer/internal/features/permission"
+	roleSeeder "StockManagementServer/internal/features/role"
 	"StockManagementServer/internal/middleware"
 	"StockManagementServer/internal/routes"
 	"StockManagementServer/pkg/helper"
@@ -22,7 +23,7 @@ func StartApp() error {
 	config.InitDatabase()
 	config.InitCache(ctx)
 	config.InitAWS()
-	app := fiber.New() 
+	app := fiber.New()
 	app.Use(
 		cors.New(cors.Config{
 			AllowOrigins: "*",
@@ -40,11 +41,15 @@ func StartApp() error {
 	})
 
 	// Swagger documentation route - HARUS didefinisikan sebelum routes.Register
+	// Configure Swagger to use actual API endpoints
 	app.Get("/swagger/*", fiberSwagger.WrapHandler)
 
 	routes.Register(app)
-	err := seeder.SeedPermissions(app)
-	if err != nil {
+	if err := permissionSeeder.SeedPermissions(app); err != nil {
+		helper.Exception(err)
+		return err
+	}
+	if err := roleSeeder.SeedDefaultRoles(); err != nil {
 		helper.Exception(err)
 		return err
 	}

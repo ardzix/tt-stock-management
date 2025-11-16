@@ -20,4 +20,5 @@ func PublicRouteV1(r fiber.Router) {
 
 		return ctx.SendString(encrypted)
 	})
+
 }

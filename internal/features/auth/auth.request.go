@@ -10,13 +10,18 @@ import (
 	"github.com/google/uuid"
 )
 
+type RegisterCompanyRequest struct {
+	Name string `json:"name" validate:"required"`
+}
+
 type RegisterRequest struct {
-	Email     string    `json:"email" validate:"required,email"`
-	Password  string    `json:"password" validate:"required"`
-	FirstName string    `json:"first_name" validate:"required"`
-	LastName  string    `json:"last_name" validate:"required"`
-	RoleID    uuid.UUID `json:"role_id" validate:"required"`
-	CompanyID uuid.UUID `json:"company_id" validate:"required"`
+	Email       string                  `json:"email" validate:"required,email"`
+	Password    string                  `json:"password" validate:"required"`
+	FirstName   string                  `json:"first_name" validate:"required"`
+	LastName    string                  `json:"last_name" validate:"required"`
+	RoleID      uuid.UUID               `json:"role_id" validate:"required"`
+	CompanyID   uuid.UUID               `json:"company_id"`
+	CompanyData *RegisterCompanyRequest `json:"company,omitempty"`
 }
 
 type UpdatePasswordRequest struct {

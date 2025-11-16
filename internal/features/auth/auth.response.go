@@ -21,6 +21,13 @@ type LoginResponse struct {
 	TokenType    string `json:"token_type"`
 }
 
+type RefreshTokenResponse struct {
+	AccessToken  string `json:"access_token"`
+	RefreshToken string `json:"refresh_token"`
+	ExpiresIn    int    `json:"expires_in"`
+	TokenType    string `json:"token_type"`
+}
+
 type SessionResponse struct {
 	UserAgent string `json:"user_agent"`
 	CreatedAt string `json:"created_at"`

@@ -37,6 +37,10 @@ func RouteV1(r fiber.Router) {
 	routeV1.Post("/auth/login", loginLimiter, auth.NewAuthHandler().Login)
 	routeV1.Post("/auth/refresh-token", loginLimiter, auth.NewAuthHandler().RefreshToken)
 
+	// Public GET endpoints for companies and roles (needed for registration)
+	routeV1.Get("/companies", company.NewCompanyHandler().Index)
+	routeV1.Get("/roles", role.NewRoleHandler().Index)
+
 	authRoute := routeV1.Use(middleware.AuthMiddleware)
 	authRoute.Get("/auth/session", auth.NewAuthHandler().GetSession)
 	authRoute.Put("/auth/password", auth.NewAuthHandler().UpdatePassword)
@@ -50,13 +54,11 @@ func RouteV1(r fiber.Router) {
 	authRoute.Get("/permissions", permission.NewPermissionHandler().Index)
 	authRoute.Post("/permissions", permission.NewPermissionHandler().Store)
 
-	authRoute.Get("/roles", role.NewRoleHandler().Index)
 	authRoute.Get("/roles/:id", role.NewRoleHandler().Show)
 	authRoute.Post("/roles", role.NewRoleHandler().Store)
 	authRoute.Put("/roles/:id", role.NewRoleHandler().Update)
 	authRoute.Delete("/roles/:id", role.NewRoleHandler().Delete)
 
-	authRoute.Get("/companies", company.NewCompanyHandler().Index)
 	authRoute.Get("/companies/:id", company.NewCompanyHandler().Show)
 	authRoute.Post("/companies", company.NewCompanyHandler().Store)
 	authRoute.Put("/companies/:id", company.NewCompanyHandler().Update)

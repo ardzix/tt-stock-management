@@ -2,6 +2,7 @@ package auth
 
 import (
 	"StockManagementServer/internal/config"
+	companyFeature "StockManagementServer/internal/features/company"
 	session "StockManagementServer/internal/features/session"
 	"StockManagementServer/internal/model"
 	"StockManagementServer/pkg/helper"
@@ -52,6 +53,28 @@ func (service *AuthService) generateToken(user *model.User, tokenType string) (s
 }
 
 func (service *AuthService) Register(request *RegisterRequest) (*RegisterResponse, error) {
+	companyID := request.CompanyID
+	if companyID == uuid.Nil {
+		if request.CompanyData == nil {
+			return nil, errors.New("company information is required")
+		}
+
+		companyService := companyFeature.NewCompanyService()
+		companyResponse, err := companyService.Store(&companyFeature.CreateCompanyRequest{
+			Name: request.CompanyData.Name,
+		})
+		if err != nil {
+			return nil, err
+		}
+
+		parsedCompanyID, err := uuid.Parse(companyResponse.ID)
+		if err != nil {
+			helper.Exception(err)
+			return nil, err
+		}
+		companyID = parsedCompanyID
+	}
+
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(request.Password), bcrypt.DefaultCost)
 	if err != nil {
 		helper.Exception(err)
@@ -74,7 +97,7 @@ func (service *AuthService) Register(request *RegisterRequest) (*RegisterRespons
 		FirstName: request.FirstName,
 		LastName:  request.LastName,
 		RoleID:    request.RoleID,
-		CompanyID: request.CompanyID,
+		CompanyID: companyID,
 	}
 
 	tx, err := helper.BeginTx(config.GetDBConnection())

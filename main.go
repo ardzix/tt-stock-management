@@ -17,7 +17,8 @@ import (
 // @license.url https://opensource.org/licenses/MIT
 
 // @host localhost:4000
-// @BasePath /api
+// @BasePath /
+// @schemes http https
 
 // @securityDefinitions.apikey BearerAuth
 // @in header
