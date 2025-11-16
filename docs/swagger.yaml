@@ -36,8 +36,17 @@ definitions:
       token_type:
         type: string
     type: object
+  auth.RegisterCompanyRequest:
+    properties:
+      name:
+        type: string
+    required:
+    - name
+    type: object
   auth.RegisterRequest:
     properties:
+      company:
+        $ref: '#/definitions/auth.RegisterCompanyRequest'
       company_id:
         type: string
       email:
@@ -51,12 +60,10 @@ definitions:
       role_id:
         type: string
     required:
-    - company_id
     - email
     - first_name
     - last_name
     - password
-    - role_id
     type: object
   auth.RegisterResponse:
     properties:
@@ -1351,80 +1358,6 @@ paths:
       summary: Update a facility
       tags:
       - Facility
-  /api/v1/public/companies:
-    get:
-      description: Get a paginated list of companies without authentication. This
-        endpoint is used for registration.
-      parameters:
-      - default: 1
-        description: Page number
-        in: query
-        name: page
-        type: integer
-      - default: 10
-        description: Items per page
-        in: query
-        name: page_size
-        type: integer
-      - description: Search value
-        in: query
-        name: search_value
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/helper.Response'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/helper.Response'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/helper.Response'
-      summary: List all companies (Public)
-      tags:
-      - Company
-  /api/v1/public/roles:
-    get:
-      description: Get a paginated list of roles without authentication. This endpoint
-        is used for registration.
-      parameters:
-      - default: 1
-        description: Page number
-        in: query
-        name: page
-        type: integer
-      - default: 10
-        description: Items per page
-        in: query
-        name: page_size
-        type: integer
-      - description: Search value
-        in: query
-        name: search_value
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/helper.Response'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/helper.Response'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/helper.Response'
-      summary: List all roles (Public)
-      tags:
-      - Role
   /api/v1/roles:
     get:
       description: Get a paginated list of roles. This endpoint is public and does

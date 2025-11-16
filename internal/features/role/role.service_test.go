@@ -30,6 +30,14 @@ func (m *MockRoleRepository) FindById(id uuid.UUID, role *model.Role) error {
 	return args.Error(1)
 }
 
+func (m *MockRoleRepository) FindByNameAndCompany(name string, companyID uuid.UUID, role *model.Role) error {
+	args := m.Called(name, companyID, role)
+	if args.Get(0) != nil {
+		*role = *args.Get(0).(*model.Role)
+	}
+	return args.Error(1)
+}
+
 func (m *MockRoleRepository) Create(role *model.Role) error {
 	args := m.Called(role)
 	if args.Get(0) != nil {

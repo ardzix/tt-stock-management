@@ -4,6 +4,7 @@ import (
 	"StockManagementServer/internal/config"
 	"StockManagementServer/internal/model"
 	"StockManagementServer/pkg/helper"
+	"strings"
 
 	dt "github.com/TransTRACK-ID/go-datatable"
 	"github.com/google/uuid"
@@ -38,6 +39,16 @@ func (repo *RoleRepository) FindById(id uuid.UUID, role *model.Role) error {
 		return err
 	}
 
+	return nil
+}
+
+func (repo *RoleRepository) FindByNameAndCompany(name string, companyID uuid.UUID, role *model.Role) error {
+	query := repo.db.Where("LOWER(name) = ? AND company_id = ?", strings.ToLower(name), companyID)
+	err := query.First(role).Error
+	if err != nil {
+		helper.Exception(err)
+		return err
+	}
 	return nil
 }
 

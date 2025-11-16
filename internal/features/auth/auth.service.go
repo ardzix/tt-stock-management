@@ -3,6 +3,7 @@ package auth
 import (
 	"StockManagementServer/internal/config"
 	companyFeature "StockManagementServer/internal/features/company"
+	roleFeature "StockManagementServer/internal/features/role"
 	session "StockManagementServer/internal/features/session"
 	"StockManagementServer/internal/model"
 	"StockManagementServer/pkg/helper"
@@ -54,6 +55,9 @@ func (service *AuthService) generateToken(user *model.User, tokenType string) (s
 
 func (service *AuthService) Register(request *RegisterRequest) (*RegisterResponse, error) {
 	companyID := request.CompanyID
+	roleID := request.RoleID
+	roleRepository := roleFeature.NewRoleRepository()
+
 	if companyID == uuid.Nil {
 		if request.CompanyData == nil {
 			return nil, errors.New("company information is required")
@@ -73,6 +77,29 @@ func (service *AuthService) Register(request *RegisterRequest) (*RegisterRespons
 			return nil, err
 		}
 		companyID = parsedCompanyID
+
+		if err := roleFeature.SeedRolesForCompany(companyID); err != nil {
+			return nil, err
+		}
+
+		ownerRole := &model.Role{}
+		if err := roleRepository.FindByNameAndCompany("Owner", companyID, ownerRole); err != nil {
+			return nil, err
+		}
+		roleID = ownerRole.ID
+	} else {
+		if roleID == uuid.Nil {
+			return nil, errors.New("role_id is required for existing companies")
+		}
+
+		existingRole := &model.Role{}
+		if err := roleRepository.FindById(roleID, existingRole); err != nil {
+			return nil, err
+		}
+
+		if existingRole.CompanyID != companyID {
+			return nil, errors.New("role does not belong to the selected company")
+		}
 	}
 
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(request.Password), bcrypt.DefaultCost)
@@ -96,7 +123,7 @@ func (service *AuthService) Register(request *RegisterRequest) (*RegisterRespons
 		Password:  string(hashedPassword),
 		FirstName: request.FirstName,
 		LastName:  request.LastName,
-		RoleID:    request.RoleID,
+		RoleID:    roleID,
 		CompanyID: companyID,
 	}
 

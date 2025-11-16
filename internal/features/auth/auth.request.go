@@ -19,7 +19,7 @@ type RegisterRequest struct {
 	Password    string                  `json:"password" validate:"required"`
 	FirstName   string                  `json:"first_name" validate:"required"`
 	LastName    string                  `json:"last_name" validate:"required"`
-	RoleID      uuid.UUID               `json:"role_id" validate:"required"`
+	RoleID      uuid.UUID               `json:"role_id"`
 	CompanyID   uuid.UUID               `json:"company_id"`
 	CompanyData *RegisterCompanyRequest `json:"company,omitempty"`
 }

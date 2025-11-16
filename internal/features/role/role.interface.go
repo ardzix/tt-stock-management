@@ -28,6 +28,7 @@ type IService interface {
 type IRepository interface {
 	GetPaginated(*dt.Request) (dt.PaginatedResponse[model.Role], error)
 	FindById(id uuid.UUID, role *model.Role) error
+	FindByNameAndCompany(name string, companyID uuid.UUID, role *model.Role) error
 	Create(role *model.Role) error
 	Update(id uuid.UUID, role *model.Role) error
 	Delete(id uuid.UUID) error

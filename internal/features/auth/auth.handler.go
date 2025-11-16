@@ -155,6 +155,10 @@ func (h *AuthHandler) Register(ctx *fiber.Ctx) error {
 		manualErrors["company"] = append(manualErrors["company"], "provide company_id or company.name")
 	}
 
+	if request.CompanyID != uuid.Nil && request.RoleID == uuid.Nil {
+		manualErrors["role_id"] = append(manualErrors["role_id"], "role_id is required when company_id is provided")
+	}
+
 	if len(manualErrors) > 0 {
 		return ctx.Status(fiber.StatusBadRequest).JSON(helper.Response{
 			Code:    fiber.StatusBadRequest,
