@@ -4,6 +4,7 @@ import (
 	"StockManagementServer/internal/config"
 	"StockManagementServer/internal/features/auth"
 	"StockManagementServer/internal/features/company"
+	"StockManagementServer/internal/features/company_invitation"
 	"StockManagementServer/internal/features/dashboard"
 	"StockManagementServer/internal/features/facility"
 	"StockManagementServer/internal/features/facility_sku"
@@ -12,6 +13,7 @@ import (
 	"StockManagementServer/internal/features/sku"
 	"StockManagementServer/internal/features/stock"
 	"StockManagementServer/internal/features/user"
+	"StockManagementServer/internal/features/user_company"
 	"StockManagementServer/internal/middleware"
 	"time"
 
@@ -44,6 +46,19 @@ func RouteV1(r fiber.Router) {
 	authRoute := routeV1.Use(middleware.AuthMiddleware)
 	authRoute.Get("/auth/session", auth.NewAuthHandler().GetSession)
 	authRoute.Put("/auth/password", auth.NewAuthHandler().UpdatePassword)
+
+	// User Company routes (multi-company management)
+	userCompanyHandler := user_company.NewUserCompanyHandler()
+	authRoute.Get("/user/companies", userCompanyHandler.GetMyCompanies)
+	authRoute.Post("/user/companies/switch", userCompanyHandler.SwitchCompany)
+
+	// Company Invitation routes
+	invitationHandler := company_invitation.NewCompanyInvitationHandler()
+	authRoute.Post("/invitations", invitationHandler.CreateInvitation)
+	authRoute.Get("/invitations", invitationHandler.GetCompanyInvitations)
+	authRoute.Get("/invitations/my", invitationHandler.GetMyInvitations)
+	authRoute.Post("/invitations/accept", invitationHandler.AcceptInvitation)
+	authRoute.Post("/invitations/:id/cancel", invitationHandler.CancelInvitation)
 
 	authRoute.Get("/users", user.NewUserHandler().Index)
 	authRoute.Get("/users/:id", user.NewUserHandler().Show)

@@ -10,7 +10,7 @@ import (
 	"context"
 	"os"
 
-	_ "StockManagementServer/docs"
+	"StockManagementServer/docs"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
@@ -20,17 +20,27 @@ import (
 var ctx = context.Background()
 
 func StartApp() error {
+	// Update Swagger host from environment variable
+	if swaggerHost := os.Getenv("SWAGGER_HOST"); swaggerHost != "" {
+		docs.SwaggerInfo.Host = swaggerHost
+	}
+	// Update Swagger base path from environment variable (optional)
+	if swaggerBasePath := os.Getenv("SWAGGER_BASE_PATH"); swaggerBasePath != "" {
+		docs.SwaggerInfo.BasePath = swaggerBasePath
+	}
+
 	config.InitDatabase()
 	config.InitCache(ctx)
 	config.InitAWS()
 	app := fiber.New()
-	app.Use(
-		cors.New(cors.Config{
-			AllowOrigins: "*",
-			AllowHeaders: "*",
-			AllowMethods: "*",
-		}),
-	)
+
+	// CORS middleware - must be before other middlewares
+	app.Use(cors.New(cors.Config{
+		AllowOrigins:     "*",
+		AllowMethods:     "GET,POST,HEAD,PUT,DELETE,PATCH,OPTIONS",
+		AllowHeaders:     "*",
+		AllowCredentials: false,
+	}))
 
 	app.Use(middleware.RequestLogger())
 

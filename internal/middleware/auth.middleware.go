@@ -11,6 +11,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/golang-jwt/jwt"
+	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
@@ -82,7 +83,6 @@ func AuthMiddleware(ctx *fiber.Ctx) error {
 		return unauthorized(ctx, "Session does not belong to the token owner")
 	}
 
-	fmt.Println(session.UserID)
 	user := model.User{}
 	if err := db.Where("id = ?", session.UserID).First(&user).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -97,8 +97,14 @@ func AuthMiddleware(ctx *fiber.Ctx) error {
 		})
 	}
 
+	// Set user in context
 	ctx.Locals("user", user)
 	ctx.Locals("session", session)
+
+	// Set company_id from session (this is the active company for this session)
+	if session.CompanyID != (uuid.UUID{}) {
+		ctx.Locals("company_id", session.CompanyID)
+	}
 
 	return ctx.Next()
 }

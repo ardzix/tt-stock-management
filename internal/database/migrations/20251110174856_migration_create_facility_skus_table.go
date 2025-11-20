@@ -24,8 +24,8 @@ func init() {
 			if err := tx.AutoMigrate(&FacilitySKU{}); err != nil {
 				return err
 			}
-			// Add unique constraint for company_id + facility_id + sku_id
-			return tx.Exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_facility_skus_unique ON facility_skus(company_id, facility_id, sku_id) WHERE deleted_at IS NULL").Error
+			// Add unique constraint for company_id + facility_id + sk_uid (note: column name in DB is sk_uid, not sku_id)
+			return tx.Exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_facility_skus_unique ON facility_skus(company_id, facility_id, sk_uid) WHERE deleted_at IS NULL").Error
 		},
 		Rollback: func(tx *gorm.DB) error {
 			return tx.Migrator().DropTable("facility_skus")

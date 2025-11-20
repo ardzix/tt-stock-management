@@ -79,23 +79,17 @@ func GetCompanyIDFromContext(ctx context.Context) (uuid.UUID, error) {
 }
 
 // GetCompanyIDFromFiberContext extracts company_id from fiber context
+// Now reads from ctx.Locals("company_id") which is set by AuthMiddleware from session
 func GetCompanyIDFromFiberContext(c *fiber.Ctx) (uuid.UUID, error) {
-	user := c.Locals("user")
-	if user == nil {
-		return uuid.Nil, errors.New("user not found in context")
+	// First, try to get from context (set by AuthMiddleware)
+	companyID := c.Locals("company_id")
+	if companyID != nil {
+		if id, ok := companyID.(uuid.UUID); ok {
+			return id, nil
+		}
 	}
 
-	// Use type assertion to get CompanyID
-	// Adjust this based on your actual User model structure
-	type UserWithCompany interface {
-		GetCompanyID() uuid.UUID
-	}
-
-	if userWithCompany, ok := user.(UserWithCompany); ok {
-		return userWithCompany.GetCompanyID(), nil
-	}
-
-	return uuid.Nil, errors.New("company ID not available")
+	return uuid.Nil, errors.New("company ID not found in context")
 }
 
 // GetUserIDFromFiberContext extracts user_id from fiber context

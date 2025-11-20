@@ -3,8 +3,10 @@ package auth
 import (
 	"StockManagementServer/internal/config"
 	companyFeature "StockManagementServer/internal/features/company"
+	companyInvitationFeature "StockManagementServer/internal/features/company_invitation"
 	roleFeature "StockManagementServer/internal/features/role"
 	session "StockManagementServer/internal/features/session"
+	userCompanyFeature "StockManagementServer/internal/features/user_company"
 	"StockManagementServer/internal/model"
 	"StockManagementServer/pkg/helper"
 	"context"
@@ -54,61 +56,13 @@ func (service *AuthService) generateToken(user *model.User, tokenType string) (s
 }
 
 func (service *AuthService) Register(request *RegisterRequest) (*RegisterResponse, error) {
-	companyID := request.CompanyID
-	roleID := request.RoleID
-	roleRepository := roleFeature.NewRoleRepository()
-
-	if companyID == uuid.Nil {
-		if request.CompanyData == nil {
-			return nil, errors.New("company information is required")
-		}
-
-		companyService := companyFeature.NewCompanyService()
-		companyResponse, err := companyService.Store(&companyFeature.CreateCompanyRequest{
-			Name: request.CompanyData.Name,
-		})
-		if err != nil {
-			return nil, err
-		}
-
-		parsedCompanyID, err := uuid.Parse(companyResponse.ID)
-		if err != nil {
-			helper.Exception(err)
-			return nil, err
-		}
-		companyID = parsedCompanyID
-
-		if err := roleFeature.SeedRolesForCompany(companyID); err != nil {
-			return nil, err
-		}
-
-		ownerRole := &model.Role{}
-		if err := roleRepository.FindByNameAndCompany("Owner", companyID, ownerRole); err != nil {
-			return nil, err
-		}
-		roleID = ownerRole.ID
-	} else {
-		if roleID == uuid.Nil {
-			return nil, errors.New("role_id is required for existing companies")
-		}
-
-		existingRole := &model.Role{}
-		if err := roleRepository.FindById(roleID, existingRole); err != nil {
-			return nil, err
-		}
-
-		if existingRole.CompanyID != companyID {
-			return nil, errors.New("role does not belong to the selected company")
-		}
-	}
-
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(request.Password), bcrypt.DefaultCost)
 	if err != nil {
 		helper.Exception(err)
 		return nil, err
 	}
 
-	// First, create an empty user for checking if email exists
+	// Check if email already exists
 	user := &model.User{}
 	if err := service.repository.FindByEmail(request.Email, user); err != nil {
 		return nil, err
@@ -117,31 +71,97 @@ func (service *AuthService) Register(request *RegisterRequest) (*RegisterRespons
 		return nil, errors.New("user already exists")
 	}
 
-	// Now create a new user with the data from request
-	user = &model.User{
-		Email:     request.Email,
-		Password:  string(hashedPassword),
-		FirstName: request.FirstName,
-		LastName:  request.LastName,
-		RoleID:    roleID,
-		CompanyID: companyID,
-	}
-
 	tx, err := helper.BeginTx(config.GetDBConnection())
 	if err != nil {
 		helper.Exception(err)
 		return nil, errors.New("failed to begin transaction")
 	}
 
-	// save to repository
+	var companyID uuid.UUID
+	var roleID uuid.UUID
+
+	// If CompanyData is provided, create new company and assign user as Owner
+	if request.CompanyData != nil {
+		companyService := companyFeature.NewCompanyService()
+		companyResponse, err := companyService.Store(&companyFeature.CreateCompanyRequest{
+			Name: request.CompanyData.Name,
+		})
+		if err != nil {
+			helper.Rollback(tx)
+			return nil, err
+		}
+
+		parsedCompanyID, err := uuid.Parse(companyResponse.ID)
+		if err != nil {
+			helper.Exception(err)
+			helper.Rollback(tx)
+			return nil, err
+		}
+		companyID = parsedCompanyID
+
+		// Seed default roles for the new company
+		if err := roleFeature.SeedRolesForCompany(companyID); err != nil {
+			helper.Rollback(tx)
+			return nil, err
+		}
+
+		// Get Owner role for the new company
+		roleRepository := roleFeature.NewRoleRepository()
+		ownerRole := &model.Role{}
+		if err := roleRepository.FindByNameAndCompany("Owner", companyID, ownerRole); err != nil {
+			helper.Rollback(tx)
+			return nil, err
+		}
+		roleID = ownerRole.ID
+	}
+	// If CompanyData is nil, user will be created without company
+	// They need to be invited to a company first
+
+	// Create user (with or without company)
+	user = &model.User{
+		Email:     request.Email,
+		Password:  string(hashedPassword),
+		FirstName: request.FirstName,
+		LastName:  request.LastName,
+		RoleID:    roleID,    // Will be uuid.Nil if no company
+		CompanyID: companyID, // Will be uuid.Nil if no company
+	}
+
+	// Save user to repository
 	if err := service.repository.Create(tx, user); err != nil {
 		helper.Exception(err)
+		helper.Rollback(tx)
 		return nil, err
+	}
+
+	// Only create user_company entry if company was created
+	if companyID != uuid.Nil {
+		userCompany := &model.UserCompany{
+			UserID:    user.ID,
+			CompanyID: companyID,
+			RoleID:    roleID,
+			IsDefault: true, // First company is always default
+		}
+		db := config.GetDBConnection()
+		if err := db.Create(userCompany).Error; err != nil {
+			helper.Exception(err)
+			helper.Rollback(tx)
+			return nil, errors.New("failed to create user company membership")
+		}
 	}
 
 	if err := helper.Commit(tx); err != nil {
 		helper.Exception(err)
 		return nil, err
+	}
+
+	// Check for pending invitations for this email
+	ctx := context.Background()
+	invitationRepo := companyInvitationFeature.NewCompanyInvitationRepository()
+	pendingInvitations, err := invitationRepo.FindPendingByEmail(ctx, user.Email)
+	if err == nil && len(pendingInvitations) > 0 {
+		// Log that user has pending invitations (they can accept them later)
+		fmt.Printf("User %s has %d pending invitation(s)\n", user.Email, len(pendingInvitations))
 	}
 
 	response := &RegisterResponse{
@@ -225,6 +245,18 @@ func (service *AuthService) RefreshToken(ctx context.Context, request *RefreshTo
 		return nil, err
 	}
 
+	// Get user's default company
+	userCompanyRepo := userCompanyFeature.NewUserCompanyRepository()
+	defaultCompany, err := userCompanyRepo.FindDefaultByUser(ctx, user.ID)
+	if err != nil {
+		// If no default company found, try to get first company
+		userCompanies, err := userCompanyRepo.FindByUser(ctx, user.ID)
+		if err != nil || len(userCompanies) == 0 {
+			return nil, errors.New("user is not associated with any company")
+		}
+		defaultCompany = &userCompanies[0]
+	}
+
 	// Generate new access token
 	accessToken, err := service.generateToken(user, "access")
 	if err != nil {
@@ -237,8 +269,8 @@ func (service *AuthService) RefreshToken(ctx context.Context, request *RefreshTo
 		return nil, err
 	}
 
-	// Store the token in session
-	err = service.SetSession(ctx, user.ID, accessToken, time.Hour*24)
+	// Store the token in session with company_id
+	err = service.SetSession(ctx, user.ID, defaultCompany.CompanyID, accessToken, time.Hour*24)
 	if err != nil {
 		return nil, err
 	}
@@ -264,6 +296,24 @@ func (service *AuthService) Login(ctx context.Context, request *LoginRequest) (*
 		return nil, errors.New("invalid email or password")
 	}
 
+	// Get user's default company
+	userCompanyRepo := userCompanyFeature.NewUserCompanyRepository()
+	defaultCompany, err := userCompanyRepo.FindDefaultByUser(ctx, user.ID)
+	if err != nil {
+		// If no default company found, try to get first company
+		userCompanies, err := userCompanyRepo.FindByUser(ctx, user.ID)
+		if err != nil || len(userCompanies) == 0 {
+			// Check if user has pending invitations
+			invitationRepo := companyInvitationFeature.NewCompanyInvitationRepository()
+			pendingInvitations, _ := invitationRepo.FindPendingByEmail(ctx, user.Email)
+			if len(pendingInvitations) > 0 {
+				return nil, errors.New("you need to accept a company invitation first. Please check your invitations")
+			}
+			return nil, errors.New("you are not associated with any company. Please wait for an invitation or create a company")
+		}
+		defaultCompany = &userCompanies[0]
+	}
+
 	// Generate access token
 	accessToken, err := service.generateToken(user, "access")
 	if err != nil {
@@ -276,23 +326,29 @@ func (service *AuthService) Login(ctx context.Context, request *LoginRequest) (*
 		return nil, err
 	}
 
-	// Store the token in session
-	err = service.SetSession(ctx, user.ID, accessToken, time.Hour*24)
+	// Store the token in session with company_id
+	err = service.SetSession(ctx, user.ID, defaultCompany.CompanyID, accessToken, time.Hour*24)
 	if err != nil {
 		return nil, err
 	}
 
+	// Get pending invitations count
+	invitationRepo := companyInvitationFeature.NewCompanyInvitationRepository()
+	pendingInvitations, _ := invitationRepo.FindPendingByEmail(ctx, user.Email)
+
 	return &LoginResponse{
-		AccessToken:  accessToken,
-		RefreshToken: refreshToken,
-		ExpiresIn:    86400, // 24 hours in seconds
-		TokenType:    "Bearer",
+		AccessToken:         accessToken,
+		RefreshToken:        refreshToken,
+		ExpiresIn:           86400, // 24 hours in seconds
+		TokenType:           "Bearer",
+		PendingInvitations:  len(pendingInvitations),
 	}, nil
 }
 
-func (service *AuthService) SetSession(ctx context.Context, userID uuid.UUID, token string, expiration time.Duration) error {
+func (service *AuthService) SetSession(ctx context.Context, userID uuid.UUID, companyID uuid.UUID, token string, expiration time.Duration) error {
 	session := model.Session{
 		UserID:    userID,
+		CompanyID: companyID,
 		Token:     token,
 		ExpiresAt: time.Now().Add(expiration),
 	}

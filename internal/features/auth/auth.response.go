@@ -15,10 +15,11 @@ type RegisterResponse struct {
 }
 
 type LoginResponse struct {
-	AccessToken  string `json:"access_token"`
-	RefreshToken string `json:"refresh_token"`
-	ExpiresIn    int    `json:"expires_in"`
-	TokenType    string `json:"token_type"`
+	AccessToken        string `json:"access_token"`
+	RefreshToken       string `json:"refresh_token"`
+	ExpiresIn          int    `json:"expires_in"`
+	TokenType          string `json:"token_type"`
+	PendingInvitations int    `json:"pending_invitations,omitempty"`
 }
 
 type RefreshTokenResponse struct {

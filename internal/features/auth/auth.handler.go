@@ -10,7 +10,6 @@ import (
 
 	"github.com/go-playground/validator/v10"
 	"github.com/gofiber/fiber/v2"
-	"github.com/google/uuid"
 )
 
 type AuthHandler struct {
@@ -27,11 +26,11 @@ func NewAuthHandler() IHandler {
 
 // Register godoc
 // @Summary Register a new user
-// @Description Register a new user account
+// @Description Register a new user account. If company data is provided, a new company will be created and the user will be assigned as Owner. If no company data is provided, the user will be created without a company and must be invited to join a company.
 // @Tags Auth
 // @Accept json
 // @Produce json
-// @Param request body RegisterRequest true "Registration data"
+// @Param request body RegisterRequest true "Registration data (company is optional)"
 // @Success 200 {object} helper.Response{data=RegisterResponse}
 // @Failure 400 {object} helper.Response
 // @Router /api/v1/auth/register [post]
@@ -73,63 +72,7 @@ func (h *AuthHandler) Register(ctx *fiber.Ctx) error {
 		}
 	}
 
-	// Parse UUID fields with proper error handling
-	// Collect all errors before returning
-	errorBag := make(map[string][]string)
-
-	if roleIDStr, ok := bodyMap["role_id"].(string); ok {
-		roleID, err := uuid.Parse(roleIDStr)
-		if err != nil {
-			errorBag["role_id"] = []string{"role_id must be a valid UUID"}
-		} else {
-			request.RoleID = roleID
-		}
-	}
-
-	if companyIDStr, ok := bodyMap["company_id"].(string); ok {
-		companyID, err := uuid.Parse(companyIDStr)
-		if err != nil {
-			errorBag["company_id"] = []string{"company_id must be a valid UUID"}
-		} else {
-			request.CompanyID = companyID
-		}
-	}
-
-	// If there are UUID parsing errors, validate the rest and return all errors
-	if len(errorBag) > 0 {
-		// Still validate other fields to show all errors at once
-		validator := validator.New()
-		if err := validator.Struct(request); err != nil {
-			validationErrors := helper.GetErrorValidation(err)
-			// Merge validation errors with UUID errors
-			for k, v := range validationErrors {
-				if existing, ok := errorBag[k]; ok {
-					errorBag[k] = append(existing, v...)
-				} else {
-					errorBag[k] = v
-				}
-			}
-		}
-
-		// Build error message
-		var errorMessages []string
-		for _, msgs := range errorBag {
-			errorMessages = append(errorMessages, msgs...)
-		}
-		errorMsg := strings.Join(errorMessages, ", ")
-		if errorMsg == "" {
-			errorMsg = "Validation failed"
-		}
-
-		return ctx.Status(fiber.StatusBadRequest).JSON(helper.Response{
-			Code:    fiber.StatusBadRequest,
-			Success: false,
-			Message: errorMsg,
-			Error:   errorBag,
-		})
-	}
-
-	// Validate the parsed request
+	// Validate request
 	validator := validator.New()
 	if err := validator.Struct(request); err != nil {
 		errorBag := helper.GetErrorValidation(err)
@@ -141,22 +84,14 @@ func (h *AuthHandler) Register(ctx *fiber.Ctx) error {
 		})
 	}
 
+	// Validate company name if company data is provided
 	manualErrors := make(map[string][]string)
-	companyName := ""
 	if request.CompanyData != nil {
-		companyName = strings.TrimSpace(request.CompanyData.Name)
+		companyName := strings.TrimSpace(request.CompanyData.Name)
 		request.CompanyData.Name = companyName
 		if companyName == "" {
 			manualErrors["company.name"] = append(manualErrors["company.name"], "company name is required")
 		}
-	}
-
-	if request.CompanyID == uuid.Nil && companyName == "" {
-		manualErrors["company"] = append(manualErrors["company"], "provide company_id or company.name")
-	}
-
-	if request.CompanyID != uuid.Nil && request.RoleID == uuid.Nil {
-		manualErrors["role_id"] = append(manualErrors["role_id"], "role_id is required when company_id is provided")
 	}
 
 	if len(manualErrors) > 0 {
@@ -170,12 +105,10 @@ func (h *AuthHandler) Register(ctx *fiber.Ctx) error {
 
 	results, err := h.service.Register(request)
 	if err != nil {
-
 		return ctx.Status(fiber.StatusBadRequest).JSON(helper.Response{
 			Code:    fiber.StatusBadRequest,
-			Success: true,
+			Success: false,
 			Message: err.Error(),
-			Data:    results,
 		})
 	}
 
@@ -231,41 +164,34 @@ func (h *AuthHandler) RefreshToken(ctx *fiber.Ctx) error {
 
 // Login godoc
 // @Summary Login user
-// @Description Login with encrypted payload
+// @Description Login with email and password. Data is protected by HTTPS/TLS encryption in transit.
 // @Tags Auth
 // @Accept json
 // @Produce json
-// @Param request body EncryptedRequest true "Encrypted login payload"
+// @Param request body LoginRequest true "Login credentials"
 // @Success 200 {object} helper.Response{data=LoginResponse}
 // @Failure 400 {object} helper.Response
 // @Router /api/v1/auth/login [post]
 func (h *AuthHandler) Login(ctx *fiber.Ctx) error {
-	encrypted := EncryptedRequest{}
-	if err := ctx.BodyParser(&encrypted); err != nil {
-		helper.Exception(err)
-		return ctx.Status(fiber.StatusBadRequest).JSON(helper.Response{
-			Code:    fiber.StatusBadRequest,
-			Success: false,
-			Message: "payload (encrypted) are required",
-		})
-	}
-
-	payloadJson, err := helper.DecryptAES(encrypted.Payload, h.encryptionCfg.ExternalDecryptionKey)
-	if err != nil {
-		helper.Exception(err)
-		return ctx.Status(fiber.StatusBadRequest).JSON(helper.Response{
-			Code:    fiber.StatusBadRequest,
-			Success: false,
-			Message: "failed decrypt payload",
-		})
-	}
-
-	request, err := ValidateLogin(payloadJson)
-	if err != nil {
+	request := &LoginRequest{}
+	if err := ctx.BodyParser(&request); err != nil {
+		errorBag := helper.ValidateStore(request)
 		return ctx.Status(fiber.StatusBadRequest).JSON(helper.Response{
 			Code:    fiber.StatusBadRequest,
 			Success: false,
 			Message: err.Error(),
+			Error:   errorBag,
+		})
+	}
+
+	validator := validator.New()
+	if err := validator.Struct(request); err != nil {
+		errorBag := helper.GetErrorValidation(err)
+		return ctx.Status(fiber.StatusBadRequest).JSON(helper.Response{
+			Code:    fiber.StatusBadRequest,
+			Success: false,
+			Message: helper.FormatValidationError(err),
+			Error:   errorBag,
 		})
 	}
 

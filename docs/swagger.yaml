@@ -1,17 +1,24 @@
 basePath: /
 definitions:
-  auth.EncryptedRequest:
+  auth.LoginRequest:
     properties:
-      payload:
+      email:
+        example: user@example.com
+        type: string
+      password:
+        example: yourpassword
         type: string
     required:
-    - payload
+    - email
+    - password
     type: object
   auth.LoginResponse:
     properties:
       access_token:
         type: string
       expires_in:
+        type: integer
+      pending_invitations:
         type: integer
       refresh_token:
         type: string
@@ -46,9 +53,9 @@ definitions:
   auth.RegisterRequest:
     properties:
       company:
-        $ref: '#/definitions/auth.RegisterCompanyRequest'
-      company_id:
-        type: string
+        allOf:
+        - $ref: '#/definitions/auth.RegisterCompanyRequest'
+        description: 'Optional: jika ada, akan create company baru dan user jadi Owner'
       email:
         type: string
       first_name:
@@ -56,8 +63,6 @@ definitions:
       last_name:
         type: string
       password:
-        type: string
-      role_id:
         type: string
     required:
     - email
@@ -119,6 +124,55 @@ definitions:
         type: string
     required:
     - name
+    type: object
+  company_invitation.AcceptInvitationRequest:
+    properties:
+      token:
+        type: string
+    required:
+    - token
+    type: object
+  company_invitation.CreateInvitationRequest:
+    properties:
+      email:
+        type: string
+      role_id:
+        type: string
+    required:
+    - email
+    - role_id
+    type: object
+  company_invitation.InvitationResponse:
+    properties:
+      accepted_at:
+        type: string
+      company_id:
+        type: string
+      company_name:
+        type: string
+      created_at:
+        type: string
+      email:
+        type: string
+      expires_at:
+        type: string
+      id:
+        type: string
+      role_id:
+        type: string
+      role_name:
+        type: string
+      status:
+        type: string
+      token:
+        type: string
+    type: object
+  company_invitation.InvitationsListResponse:
+    properties:
+      invitations:
+        items:
+          $ref: '#/definitions/company_invitation.InvitationResponse'
+        type: array
     type: object
   dashboard.DashboardOverviewResponse:
     properties:
@@ -530,6 +584,33 @@ definitions:
       trx_type:
         type: string
     type: object
+  user_company.CompanyItem:
+    properties:
+      company_id:
+        type: string
+      company_name:
+        type: string
+      is_default:
+        type: boolean
+      role_id:
+        type: string
+      role_name:
+        type: string
+    type: object
+  user_company.SwitchCompanyRequest:
+    properties:
+      company_id:
+        type: string
+    required:
+    - company_id
+    type: object
+  user_company.UserCompaniesResponse:
+    properties:
+      companies:
+        items:
+          $ref: '#/definitions/user_company.CompanyItem'
+        type: array
+    type: object
 host: localhost:4000
 info:
   contact:
@@ -547,14 +628,15 @@ paths:
     post:
       consumes:
       - application/json
-      description: Login with encrypted payload
+      description: Login with email and password. Data is protected by HTTPS/TLS encryption
+        in transit.
       parameters:
-      - description: Encrypted login payload
+      - description: Login credentials
         in: body
         name: request
         required: true
         schema:
-          $ref: '#/definitions/auth.EncryptedRequest'
+          $ref: '#/definitions/auth.LoginRequest'
       produces:
       - application/json
       responses:
@@ -637,9 +719,12 @@ paths:
     post:
       consumes:
       - application/json
-      description: Register a new user account
+      description: Register a new user account. If company data is provided, a new
+        company will be created and the user will be assigned as Owner. If no company
+        data is provided, the user will be created without a company and must be invited
+        to join a company.
       parameters:
-      - description: Registration data
+      - description: Registration data (company is optional)
         in: body
         name: request
         required: true
@@ -1897,6 +1982,260 @@ paths:
       summary: Get transaction by ID
       tags:
       - Stock Transaction
+  /v1/invitations:
+    get:
+      consumes:
+      - application/json
+      description: Get all invitations for the current company
+      parameters:
+      - description: Filter by status (PENDING, ACCEPTED, EXPIRED, CANCELLED)
+        in: query
+        name: status
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/company_invitation.InvitationsListResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Get company invitations
+      tags:
+      - Company Invitations
+    post:
+      consumes:
+      - application/json
+      description: Invite a user to join your company by email
+      parameters:
+      - description: Invitation details
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/company_invitation.CreateInvitationRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/company_invitation.InvitationResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Create company invitation
+      tags:
+      - Company Invitations
+  /v1/invitations/{id}/cancel:
+    post:
+      consumes:
+      - application/json
+      description: Cancel a pending company invitation
+      parameters:
+      - description: Invitation ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Cancel invitation
+      tags:
+      - Company Invitations
+  /v1/invitations/accept:
+    post:
+      consumes:
+      - application/json
+      description: Accept a company invitation using the invitation token
+      parameters:
+      - description: Invitation token
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/company_invitation.AcceptInvitationRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Accept invitation
+      tags:
+      - Company Invitations
+  /v1/invitations/my:
+    get:
+      consumes:
+      - application/json
+      description: Get all pending invitations for the authenticated user
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/company_invitation.InvitationsListResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Get my invitations
+      tags:
+      - Company Invitations
+  /v1/user/companies:
+    get:
+      consumes:
+      - application/json
+      description: Get all companies that the authenticated user has access to
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/user_company.UserCompaniesResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Get user's companies
+      tags:
+      - User Companies
+  /v1/user/companies/switch:
+    post:
+      consumes:
+      - application/json
+      description: Switch the active company for the current user session
+      parameters:
+      - description: Company ID to switch to
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/user_company.SwitchCompanyRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Switch active company
+      tags:
+      - User Companies
 schemes:
 - http
 - https
