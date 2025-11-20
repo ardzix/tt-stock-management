@@ -9,6 +9,7 @@ import (
 	"StockManagementServer/pkg/helper"
 	"context"
 	"os"
+	"strings"
 
 	"StockManagementServer/docs"
 
@@ -21,12 +22,42 @@ var ctx = context.Background()
 
 func StartApp() error {
 	// Update Swagger host from environment variable
-	if swaggerHost := os.Getenv("SWAGGER_HOST"); swaggerHost != "" {
+	swaggerHost := os.Getenv("SWAGGER_HOST")
+	if swaggerHost != "" {
+		// Auto-detect scheme from host if it includes protocol
+		if strings.HasPrefix(swaggerHost, "https://") {
+			swaggerHost = strings.TrimPrefix(swaggerHost, "https://")
+			// Auto-set scheme to https if not explicitly set
+			if os.Getenv("SWAGGER_SCHEMES") == "" {
+				docs.SwaggerInfo.Schemes = []string{"https"}
+			}
+		} else if strings.HasPrefix(swaggerHost, "http://") {
+			swaggerHost = strings.TrimPrefix(swaggerHost, "http://")
+			// Auto-set scheme to http if not explicitly set
+			if os.Getenv("SWAGGER_SCHEMES") == "" {
+				docs.SwaggerInfo.Schemes = []string{"http"}
+			}
+		}
 		docs.SwaggerInfo.Host = swaggerHost
 	}
 	// Update Swagger base path from environment variable (optional)
 	if swaggerBasePath := os.Getenv("SWAGGER_BASE_PATH"); swaggerBasePath != "" {
 		docs.SwaggerInfo.BasePath = swaggerBasePath
+	}
+	// Update Swagger schemes from environment variable (optional, default: http https)
+	// Can be set to "http", "https", or "http,https" (comma-separated)
+	// This will override auto-detected scheme from SWAGGER_HOST
+	if swaggerSchemes := os.Getenv("SWAGGER_SCHEMES"); swaggerSchemes != "" {
+		schemes := []string{}
+		for _, scheme := range strings.Split(swaggerSchemes, ",") {
+			scheme = strings.TrimSpace(scheme)
+			if scheme == "http" || scheme == "https" {
+				schemes = append(schemes, scheme)
+			}
+		}
+		if len(schemes) > 0 {
+			docs.SwaggerInfo.Schemes = schemes
+		}
 	}
 
 	config.InitDatabase()

@@ -327,7 +327,14 @@ JWT_SECRET_REFRESH_KEY=your-refresh-secret-key
 
 # Swagger (optional)
 SWAGGER_HOST=localhost:4000
+# Or with protocol (auto-detects scheme):
+# SWAGGER_HOST=https://api.example.com
+# SWAGGER_HOST=http://localhost:4000
 SWAGGER_BASE_PATH=/
+# Swagger schemes (optional, default: http https)
+# Can be: "http", "https", or "http,https" (comma-separated)
+# If SWAGGER_HOST includes protocol (https:// or http://), scheme will be auto-detected
+SWAGGER_SCHEMES=https
 
 # AWS (optional, for S3 storage)
 AWS_ACCESS_KEY_ID=
