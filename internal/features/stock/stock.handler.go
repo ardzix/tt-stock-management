@@ -2,6 +2,7 @@ package stock
 
 import (
 	"StockManagementServer/pkg/helper"
+	"fmt"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/gofiber/fiber/v2"
@@ -36,17 +37,18 @@ func NewStockHandler(service StockService) *StockHandler {
 func (h *StockHandler) CreateTransaction(c *fiber.Ctx) error {
 	companyID, err := helper.GetCompanyIDFromFiberContext(c)
 	if err != nil {
-		return helper.SendUnauthorized(c, "Unauthorized")
+		return helper.SendUnauthorized(c, fmt.Sprintf("Unauthorized: %s", err.Error()))
 	}
 
 	userID, err := helper.GetUserIDFromFiberContext(c)
 	if err != nil {
-		return helper.SendUnauthorized(c, "Unauthorized")
+		return helper.SendUnauthorized(c, fmt.Sprintf("Unauthorized: %s", err.Error()))
 	}
 
 	var req CreateStockTransactionRequest
 	if err := c.BodyParser(&req); err != nil {
-		return helper.SendBadRequest(c, "Invalid request body")
+		fmt.Printf("DEBUG CreateTransaction: BodyParser error: %v\n", err)
+		return helper.SendBadRequest(c, fmt.Sprintf("Invalid request body: %s", err.Error()))
 	}
 
 	if err := h.validate.Struct(&req); err != nil {

@@ -521,21 +521,18 @@ definitions:
     type: object
   stock.StockLineRequest:
     properties:
-      facility_id:
+      facility_sku_id:
         type: string
       note:
         type: string
       qty:
         type: number
-      sku_id:
-        type: string
       uom:
         maxLength: 50
         type: string
     required:
-    - facility_id
+    - facility_sku_id
     - qty
-    - sku_id
     - uom
     type: object
   stock.StockLineResponse:

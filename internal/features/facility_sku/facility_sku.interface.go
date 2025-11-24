@@ -14,6 +14,7 @@ type FacilitySKURepository interface {
 	ListByFacility(ctx context.Context, facilityID, companyID uuid.UUID) ([]model.FacilitySKU, error)
 	Update(ctx context.Context, fs *model.FacilitySKU) error
 	Delete(ctx context.Context, id uuid.UUID, companyID uuid.UUID) error
+	GetFacilityCompanyID(ctx context.Context, facilityID uuid.UUID) (uuid.UUID, error)
 }
 
 type FacilitySKUService interface {

@@ -3,8 +3,10 @@ package helper
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
+	"reflect"
 	"time"
 
 	"github.com/go-playground/validator/v10"
@@ -84,9 +86,17 @@ func GetCompanyIDFromFiberContext(c *fiber.Ctx) (uuid.UUID, error) {
 	// First, try to get from context (set by AuthMiddleware)
 	companyID := c.Locals("company_id")
 	if companyID != nil {
-		if id, ok := companyID.(uuid.UUID); ok {
+		if id, ok := companyID.(uuid.UUID); ok && id != uuid.Nil {
 			return id, nil
 		}
+		// Debug: log if companyID exists but type assertion failed
+		fmt.Printf("DEBUG GetCompanyIDFromFiberContext: companyID type is %T, value: %+v\n", companyID, companyID)
+	}
+
+	// Check if user exists but company_id is not set
+	user := c.Locals("user")
+	if user != nil {
+		return uuid.Nil, errors.New("company ID not found in context. Please switch to a company first using POST /api/v1/user/companies/switch")
 	}
 
 	return uuid.Nil, errors.New("company ID not found in context")
@@ -96,16 +106,35 @@ func GetCompanyIDFromFiberContext(c *fiber.Ctx) (uuid.UUID, error) {
 func GetUserIDFromFiberContext(c *fiber.Ctx) (uuid.UUID, error) {
 	user := c.Locals("user")
 	if user == nil {
+		fmt.Println("DEBUG GetUserIDFromFiberContext: user not found in context")
 		return uuid.Nil, errors.New("user not found in context")
 	}
 
-	type UserWithID interface {
-		GetID() uuid.UUID
+	// Try direct type assertion to model.User (struct)
+	type UserWithID struct {
+		ID uuid.UUID
+	}
+	
+	if u, ok := user.(UserWithID); ok {
+		fmt.Printf("DEBUG GetUserIDFromFiberContext: Success - UserWithID struct, ID: %s\n", u.ID)
+		return u.ID, nil
 	}
 
-	if userWithID, ok := user.(UserWithID); ok {
-		return userWithID.GetID(), nil
+	// Try reflection to get ID field
+	value := reflect.ValueOf(user)
+	if value.Kind() == reflect.Ptr {
+		value = value.Elem()
+	}
+	if value.Kind() == reflect.Struct {
+		idField := value.FieldByName("ID")
+		if idField.IsValid() && idField.Type() == reflect.TypeOf(uuid.UUID{}) {
+			id := idField.Interface().(uuid.UUID)
+			fmt.Printf("DEBUG GetUserIDFromFiberContext: Success via reflection, ID: %s\n", id)
+			return id, nil
+		}
 	}
 
-	return uuid.Nil, errors.New("user ID not available")
+	// Debug: log the actual type of user
+	fmt.Printf("DEBUG GetUserIDFromFiberContext: FAILED - user type is %T\n", user)
+	return uuid.Nil, errors.New("user ID not available - type assertion failed")
 }

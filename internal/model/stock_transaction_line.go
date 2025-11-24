@@ -11,7 +11,7 @@ type StockTransactionLine struct {
 	ID            uuid.UUID `gorm:"type:uuid;primary_key" json:"id"`
 	TransactionID uuid.UUID `gorm:"type:uuid;not null;index:idx_stock_line_trx" json:"transaction_id"`
 	FacilityID    uuid.UUID `gorm:"type:uuid;not null;index:idx_stock_line_facility" json:"facility_id"`
-	SKUID         uuid.UUID `gorm:"type:uuid;not null;index:idx_stock_line_sku" json:"sku_id"`
+	SkuId         uuid.UUID `gorm:"type:uuid;not null;index:idx_stock_line_sku;column:sku_id" json:"sku_id"`
 	Qty           float64   `gorm:"type:decimal(15,2);not null" json:"qty"`
 	UOM           string    `gorm:"type:varchar(50);not null" json:"uom"`
 	Note          string    `gorm:"type:text" json:"note"`
@@ -20,7 +20,7 @@ type StockTransactionLine struct {
 
 	// Relations
 	Facility *Facility `gorm:"foreignKey:FacilityID" json:"facility,omitempty"`
-	SKU      *SKU      `gorm:"foreignKey:SKUID" json:"sku,omitempty"`
+	SKU      *SKU      `gorm:"foreignKey:SkuId;references:ID" json:"sku,omitempty"`
 }
 
 func (stl *StockTransactionLine) BeforeCreate(tx *gorm.DB) error {

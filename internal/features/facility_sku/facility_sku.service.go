@@ -4,6 +4,7 @@ import (
 	"StockManagementServer/internal/model"
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/google/uuid"
 )
@@ -22,34 +23,76 @@ func (s *facilitySKUService) AssignSKU(ctx context.Context, facilityID, companyI
 		return nil, errors.New("invalid SKU ID")
 	}
 
-	// Check if already assigned
-	existing, err := s.repo.FindByFacilityAndSKU(ctx, facilityID, skuID, companyID)
+	// Verify facility belongs to company (use company_id from facility, not from session)
+	// This ensures data consistency even if user switches company
+	facilityCompanyID, err := s.repo.GetFacilityCompanyID(ctx, facilityID)
 	if err != nil {
+		return nil, errors.New("facility not found")
+	}
+
+	// Verify that user's session company matches facility's company
+	if facilityCompanyID != companyID {
+		return nil, errors.New("facility does not belong to your active company")
+	}
+
+	// Use facility's company_id (should be same as session company_id after check above)
+	actualCompanyID := facilityCompanyID
+
+	// Check if already assigned - use facilityCompanyID to find existing data
+	fmt.Printf("DEBUG AssignSKU: Calling FindByFacilityAndSKU with FacilityID=%s, SkuID=%s, FacilityCompanyID=%s\n", facilityID, skuID, facilityCompanyID)
+	existing, err := s.repo.FindByFacilityAndSKU(ctx, facilityID, skuID, facilityCompanyID)
+	fmt.Printf("DEBUG AssignSKU: FindByFacilityAndSKU returned - existing=%v, err=%v\n", existing, err)
+	if err != nil {
+		fmt.Printf("DEBUG AssignSKU: Error from FindByFacilityAndSKU - %v\n", err)
 		return nil, err
 	}
 	if existing != nil {
+		fmt.Printf("DEBUG AssignSKU: SKU already assigned! Existing ID=%s, CompanyID=%s, FacilityID=%s, SkuId=%s\n",
+			existing.ID, existing.CompanyID, existing.FacilityID, existing.SkuId)
 		return nil, errors.New("SKU already assigned to this facility")
 	}
+	fmt.Printf("DEBUG AssignSKU: No existing assignment found, proceeding with creation\n")
 
 	fs := &model.FacilitySKU{
-		CompanyID:         companyID,
+		CompanyID:         actualCompanyID,
 		FacilityID:        facilityID,
-		SKUID:             skuID,
+		SkuId:             skuID,
 		LowStockThreshold: req.LowStockThreshold,
 		Status:            "active",
 	}
 
+	fmt.Printf("DEBUG AssignSKU: About to create FacilitySKU - CompanyID=%s, FacilityID=%s, SkuID=%s, Threshold=%f\n",
+		fs.CompanyID, fs.FacilityID, fs.SkuId, fs.LowStockThreshold)
+
 	if err := s.repo.Create(ctx, fs); err != nil {
+		fmt.Printf("DEBUG AssignSKU: Create failed - Error=%v\n", err)
 		return nil, err
 	}
 
+	fmt.Printf("DEBUG AssignSKU: Create succeeded - FacilitySKU ID=%s\n", fs.ID)
+
 	// Reload with SKU relation
-	fs, _ = s.repo.FindByID(ctx, fs.ID, companyID)
+	fs, _ = s.repo.FindByID(ctx, fs.ID, actualCompanyID)
 	return ToFacilitySKUResponse(fs), nil
 }
 
 func (s *facilitySKUService) ListByFacility(ctx context.Context, facilityID, companyID uuid.UUID) ([]FacilitySKUResponse, error) {
-	list, err := s.repo.ListByFacility(ctx, facilityID, companyID)
+	// Get facility's company_id to ensure we query with correct company_id
+	facilityCompanyID, err := s.repo.GetFacilityCompanyID(ctx, facilityID)
+	if err != nil {
+		// Facility not found, return empty
+		return []FacilitySKUResponse{}, nil
+	}
+
+	// Verify that user's session company matches facility's company
+	if facilityCompanyID != companyID {
+		// User's session company doesn't match facility's company
+		// Return empty for security
+		return []FacilitySKUResponse{}, nil
+	}
+
+	// Use facility's company_id for query (should be same as session company_id after check above)
+	list, err := s.repo.ListByFacility(ctx, facilityID, facilityCompanyID)
 	if err != nil {
 		return nil, err
 	}
@@ -82,7 +125,19 @@ func (s *facilitySKUService) UpdateThreshold(ctx context.Context, facilityID, sk
 }
 
 func (s *facilitySKUService) UnassignSKU(ctx context.Context, facilityID, skuID, companyID uuid.UUID) error {
-	fs, err := s.repo.FindByFacilityAndSKU(ctx, facilityID, skuID, companyID)
+	// Get facility's company_id to ensure we use correct company_id
+	facilityCompanyID, err := s.repo.GetFacilityCompanyID(ctx, facilityID)
+	if err != nil {
+		return errors.New("facility not found")
+	}
+
+	// Verify that user's session company matches facility's company
+	if facilityCompanyID != companyID {
+		return errors.New("facility does not belong to your active company")
+	}
+
+	// Use facilityCompanyID to find the assignment
+	fs, err := s.repo.FindByFacilityAndSKU(ctx, facilityID, skuID, facilityCompanyID)
 	if err != nil {
 		return err
 	}
@@ -90,5 +145,5 @@ func (s *facilitySKUService) UnassignSKU(ctx context.Context, facilityID, skuID,
 		return errors.New("SKU assignment not found")
 	}
 
-	return s.repo.Delete(ctx, fs.ID, companyID)
+	return s.repo.Delete(ctx, fs.ID, facilityCompanyID)
 }

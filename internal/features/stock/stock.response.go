@@ -51,7 +51,7 @@ func ToStockTransactionResponse(st *model.StockTransaction) *StockTransactionRes
 			lineResp := StockLineResponse{
 				ID:         line.ID,
 				FacilityID: line.FacilityID,
-				SKUID:      line.SKUID,
+				SKUID:      line.SkuId,
 				Qty:        line.Qty,
 				UOM:        line.UOM,
 				Note:       line.Note,

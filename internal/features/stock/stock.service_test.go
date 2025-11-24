@@ -2,6 +2,7 @@ package stock
 
 import (
 	"StockManagementServer/internal/model"
+	facility_sku "StockManagementServer/internal/features/facility_sku"
 	"context"
 	"testing"
 	"time"
@@ -84,9 +85,62 @@ func (m *MockStockRepository) BeginTx(ctx context.Context) *gorm.DB {
 	return args.Get(0).(*gorm.DB)
 }
 
+// MockFacilitySKURepository is a mock implementation of FacilitySKURepository
+type MockFacilitySKURepository struct {
+	mock.Mock
+}
+
+func (m *MockFacilitySKURepository) Create(ctx context.Context, fs *model.FacilitySKU) error {
+	args := m.Called(ctx, fs)
+	return args.Error(0)
+}
+
+func (m *MockFacilitySKURepository) FindByID(ctx context.Context, id uuid.UUID, companyID uuid.UUID) (*model.FacilitySKU, error) {
+	args := m.Called(ctx, id, companyID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*model.FacilitySKU), args.Error(1)
+}
+
+func (m *MockFacilitySKURepository) FindByFacilityAndSKU(ctx context.Context, facilityID, skuID, companyID uuid.UUID) (*model.FacilitySKU, error) {
+	args := m.Called(ctx, facilityID, skuID, companyID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*model.FacilitySKU), args.Error(1)
+}
+
+func (m *MockFacilitySKURepository) ListByFacility(ctx context.Context, facilityID, companyID uuid.UUID) ([]model.FacilitySKU, error) {
+	args := m.Called(ctx, facilityID, companyID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]model.FacilitySKU), args.Error(1)
+}
+
+func (m *MockFacilitySKURepository) Update(ctx context.Context, fs *model.FacilitySKU) error {
+	args := m.Called(ctx, fs)
+	return args.Error(0)
+}
+
+func (m *MockFacilitySKURepository) Delete(ctx context.Context, id uuid.UUID, companyID uuid.UUID) error {
+	args := m.Called(ctx, id, companyID)
+	return args.Error(0)
+}
+
+func (m *MockFacilitySKURepository) GetFacilityCompanyID(ctx context.Context, facilityID uuid.UUID) (uuid.UUID, error) {
+	args := m.Called(ctx, facilityID)
+	if args.Get(0) == nil {
+		return uuid.Nil, args.Error(1)
+	}
+	return args.Get(0).(uuid.UUID), args.Error(1)
+}
+
 func TestNewStockService(t *testing.T) {
 	mockRepo := new(MockStockRepository)
-	service := NewStockService(mockRepo)
+	mockFacilitySKURepo := new(MockFacilitySKURepository)
+	service := NewStockService(mockRepo, mockFacilitySKURepo)
 	assert.NotNil(t, service)
 }
 
@@ -139,9 +193,10 @@ func TestStockService_GetTransactionByID(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			mockRepo := new(MockStockRepository)
+			mockFacilitySKURepo := new(MockFacilitySKURepository)
 			tt.setupMock(mockRepo)
 
-			service := NewStockService(mockRepo)
+			service := NewStockService(mockRepo, mockFacilitySKURepo)
 			result, err := service.GetTransactionByID(context.Background(), tt.id, tt.companyID)
 
 			if tt.expectedError != "" {
@@ -209,9 +264,10 @@ func TestStockService_ListTransactions(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			mockRepo := new(MockStockRepository)
+			mockFacilitySKURepo := new(MockFacilitySKURepository)
 			tt.setupMock(mockRepo)
 
-			service := NewStockService(mockRepo)
+			service := NewStockService(mockRepo, mockFacilitySKURepo)
 			result, err := service.ListTransactions(context.Background(), tt.companyID, tt.req)
 
 			if tt.expectedError != "" {
@@ -277,9 +333,10 @@ func TestStockService_ListOnHandStock(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			mockRepo := new(MockStockRepository)
+			mockFacilitySKURepo := new(MockFacilitySKURepository)
 			tt.setupMock(mockRepo)
 
-			service := NewStockService(mockRepo)
+			service := NewStockService(mockRepo, mockFacilitySKURepo)
 			result, err := service.ListOnHandStock(context.Background(), tt.companyID, tt.req)
 
 			if tt.expectedError != "" {

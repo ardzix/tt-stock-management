@@ -1,22 +1,63 @@
 package stock
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 type StockLineRequest struct {
-	FacilityID string  `json:"facility_id" validate:"required,uuid"`
-	SKUID      string  `json:"sku_id" validate:"required,uuid"`
-	Qty        float64 `json:"qty" validate:"required,gt=0"`
-	UOM        string  `json:"uom" validate:"required,max=50"`
-	Note       string  `json:"note"`
+	FacilitySKUID string  `json:"facility_sku_id" validate:"required,uuid"`
+	Qty           float64 `json:"qty" validate:"required,gt=0"`
+	UOM           string  `json:"uom" validate:"required,max=50"`
+	Note          string  `json:"note"`
 }
 
 type CreateStockTransactionRequest struct {
 	TrxType       string             `json:"trx_type" validate:"required,oneof=IN OUT ADJUST_IN ADJUST_OUT"`
-	TrxDate       time.Time          `json:"trx_date" validate:"required"`
+	TrxDate       JSONDate           `json:"trx_date" validate:"required"`
 	ReferenceNo   string             `json:"reference_no"`
 	ReferenceType string             `json:"reference_type"`
 	Note          string             `json:"note"`
 	Lines         []StockLineRequest `json:"lines" validate:"required,min=1,dive"`
+}
+
+// JSONDate is a custom type to handle date parsing from JSON
+type JSONDate time.Time
+
+// UnmarshalJSON implements custom JSON unmarshaling for dates
+func (j *JSONDate) UnmarshalJSON(b []byte) error {
+	s := string(b)
+	// Remove quotes
+	s = s[1 : len(s)-1]
+	
+	// Try multiple date formats
+	formats := []string{
+		"2006-01-02",
+		"2006-01-02T15:04:05Z07:00",
+		time.RFC3339,
+	}
+	
+	var t time.Time
+	var err error
+	for _, format := range formats {
+		t, err = time.Parse(format, s)
+		if err == nil {
+			*j = JSONDate(t)
+			return nil
+		}
+	}
+	
+	return err
+}
+
+// MarshalJSON implements custom JSON marshaling for dates
+func (j JSONDate) MarshalJSON() ([]byte, error) {
+	return json.Marshal(time.Time(j))
+}
+
+// Time returns the underlying time.Time value
+func (j JSONDate) Time() time.Time {
+	return time.Time(j)
 }
 
 type ListStockTransactionRequest struct {

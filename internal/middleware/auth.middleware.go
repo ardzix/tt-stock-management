@@ -104,6 +104,9 @@ func AuthMiddleware(ctx *fiber.Ctx) error {
 	// Set company_id from session (this is the active company for this session)
 	if session.CompanyID != (uuid.UUID{}) {
 		ctx.Locals("company_id", session.CompanyID)
+	} else {
+		// Log warning if company_id is empty - user might need to switch company
+		fmt.Printf("WARNING: Session %s has empty CompanyID. User might need to switch company.\n", session.ID)
 	}
 
 	return ctx.Next()

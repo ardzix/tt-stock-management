@@ -145,7 +145,7 @@ func (r *stockRepository) GetOrCreateBalance(ctx context.Context, tx *gorm.DB, c
 		balance = model.StockBalance{
 			CompanyID:  companyID,
 			FacilityID: facilityID,
-			SKUID:      skuID,
+			SkuId:      skuID,
 			OnHandQty:  0,
 		}
 		if err := tx.Create(&balance).Error; err != nil {

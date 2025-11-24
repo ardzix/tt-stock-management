@@ -17,13 +17,13 @@ type StockBalance struct {
 	ID         uuid.UUID `gorm:"type:uuid;primary_key" json:"id"`
 	CompanyID  uuid.UUID `gorm:"type:uuid;not null;index:idx_stock_balance_company" json:"company_id"`
 	FacilityID uuid.UUID `gorm:"type:uuid;not null;index:idx_stock_balance_facility" json:"facility_id"`
-	SKUID      uuid.UUID `gorm:"type:uuid;not null;index:idx_stock_balance_sku" json:"sku_id"`
+	SkuId      uuid.UUID `gorm:"type:uuid;not null;index:idx_stock_balance_sku;column:sku_id" json:"sku_id"`
 	OnHandQty  float64   `gorm:"type:decimal(15,2);not null;default:0" json:"on_hand_qty"`
 	UpdatedAt  time.Time `json:"updated_at"`
 
 	// Relations
 	Facility *Facility `gorm:"foreignKey:FacilityID" json:"facility,omitempty"`
-	SKU      *SKU      `gorm:"foreignKey:SKUID" json:"sku,omitempty"`
+	SKU      *SKU      `gorm:"foreignKey:SkuId;references:ID" json:"sku,omitempty"`
 }
 
 func (sb *StockBalance) BeforeCreate(tx *gorm.DB) error {

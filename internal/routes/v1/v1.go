@@ -113,7 +113,7 @@ func RouteV1(r fiber.Router) {
 
 	// Stock Transaction routes
 	stockRepo := stock.NewStockRepository(db)
-	stockService := stock.NewStockService(stockRepo)
+	stockService := stock.NewStockService(stockRepo, facilitySKURepo)
 	stockHandler := stock.NewStockHandler(stockService)
 	authRoute.Get("/stock/transactions", stockHandler.ListTransactions)
 	authRoute.Get("/stock/transactions/:id", stockHandler.GetTransactionByID)

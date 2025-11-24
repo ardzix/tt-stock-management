@@ -23,7 +23,7 @@ func ToFacilitySKUResponse(fs *model.FacilitySKU) *FacilitySKUResponse {
 	resp := &FacilitySKUResponse{
 		ID:                fs.ID,
 		FacilityID:        fs.FacilityID,
-		SKUID:             fs.SKUID,
+		SKUID:             fs.SkuId,
 		LowStockThreshold: fs.LowStockThreshold,
 		Status:            fs.Status,
 		CreatedAt:         fs.CreatedAt,

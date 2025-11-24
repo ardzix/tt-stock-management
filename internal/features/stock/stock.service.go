@@ -2,6 +2,7 @@ package stock
 
 import (
 	"StockManagementServer/internal/model"
+	facility_sku "StockManagementServer/internal/features/facility_sku"
 	"context"
 	"errors"
 	"fmt"
@@ -11,11 +12,15 @@ import (
 )
 
 type stockService struct {
-	repo StockRepository
+	repo            StockRepository
+	facilitySKURepo facility_sku.FacilitySKURepository
 }
 
-func NewStockService(repo StockRepository) StockService {
-	return &stockService{repo: repo}
+func NewStockService(repo StockRepository, facilitySKURepo facility_sku.FacilitySKURepository) StockService {
+	return &stockService{
+		repo:            repo,
+		facilitySKURepo: facilitySKURepo,
+	}
 }
 
 func (s *stockService) CreateTransaction(ctx context.Context, companyID, userID uuid.UUID, req *CreateStockTransactionRequest, idempotencyKey string) (*StockTransactionResponse, error) {
@@ -30,8 +35,11 @@ func (s *stockService) CreateTransaction(ctx context.Context, companyID, userID 
 		}
 	}
 
-	// Generate transaction number
-	trxNo := fmt.Sprintf("%s-%s-%d", req.TrxType, time.Now().Format("20060102"), time.Now().Unix()%100000)
+		// Generate transaction number
+		trxNo := fmt.Sprintf("%s-%s-%d", req.TrxType, time.Now().Format("20060102"), time.Now().Unix()%100000)
+		
+		// Convert JSONDate to time.Time
+		trxDate := req.TrxDate.Time()
 
 	// Validate transaction type
 	isInbound := false
@@ -52,37 +60,53 @@ func (s *stockService) CreateTransaction(ctx context.Context, companyID, userID 
 		}
 	}()
 
-	// Create stock transaction
-	st := &model.StockTransaction{
-		CompanyID:      companyID,
-		TrxNo:          trxNo,
-		TrxType:        req.TrxType,
-		TrxDate:        req.TrxDate,
-		ReferenceNo:    req.ReferenceNo,
-		ReferenceType:  req.ReferenceType,
-		Note:           req.Note,
-		IdempotencyKey: idempotencyKey,
-		CreatedBy:      userID,
-	}
+		// Create stock transaction
+		st := &model.StockTransaction{
+			CompanyID:      companyID,
+			TrxNo:          trxNo,
+			TrxType:        req.TrxType,
+			TrxDate:        trxDate,
+			ReferenceNo:    req.ReferenceNo,
+			ReferenceType:  req.ReferenceType,
+			Note:           req.Note,
+			IdempotencyKey: idempotencyKey,
+			CreatedBy:      userID,
+		}
 
 	// Create lines
 	lines := make([]model.StockTransactionLine, 0, len(req.Lines))
 	for _, lineReq := range req.Lines {
-		facilityID, err := uuid.Parse(lineReq.FacilityID)
+		// Parse facility_sku_id
+		facilitySKUID, err := uuid.Parse(lineReq.FacilitySKUID)
 		if err != nil {
 			tx.Rollback()
-			return nil, fmt.Errorf("invalid facility ID: %s", lineReq.FacilityID)
+			return nil, fmt.Errorf("invalid facility SKU ID: %s", lineReq.FacilitySKUID)
 		}
 
-		skuID, err := uuid.Parse(lineReq.SKUID)
+		// Get facility_sku to retrieve facility_id and sku_id
+		facilitySKU, err := s.facilitySKURepo.FindByID(ctx, facilitySKUID, companyID)
 		if err != nil {
 			tx.Rollback()
-			return nil, fmt.Errorf("invalid SKU ID: %s", lineReq.SKUID)
+			return nil, fmt.Errorf("failed to find facility SKU: %w", err)
 		}
+		if facilitySKU == nil {
+			tx.Rollback()
+			return nil, fmt.Errorf("facility SKU not found: %s", lineReq.FacilitySKUID)
+		}
+
+		// Verify facility_sku belongs to the active company
+		if facilitySKU.CompanyID != companyID {
+			tx.Rollback()
+			return nil, fmt.Errorf("facility SKU does not belong to your active company")
+		}
+
+		// Extract facility_id and sku_id from facility_sku
+		facilityID := facilitySKU.FacilityID
+		skuID := facilitySKU.SkuId
 
 		line := model.StockTransactionLine{
 			FacilityID: facilityID,
-			SKUID:      skuID,
+			SkuId:      skuID,
 			Qty:        lineReq.Qty,
 			UOM:        lineReq.UOM,
 			Note:       lineReq.Note,
@@ -102,8 +126,8 @@ func (s *stockService) CreateTransaction(ctx context.Context, companyID, userID 
 			// Check if sufficient stock for outbound
 			if balance.OnHandQty < lineReq.Qty {
 				tx.Rollback()
-				return nil, fmt.Errorf("insufficient stock for SKU %s in facility %s: available %.2f, requested %.2f",
-					lineReq.SKUID, lineReq.FacilityID, balance.OnHandQty, lineReq.Qty)
+				return nil, fmt.Errorf("insufficient stock for facility SKU %s: available %.2f, requested %.2f",
+					lineReq.FacilitySKUID, balance.OnHandQty, lineReq.Qty)
 			}
 			balance.OnHandQty -= lineReq.Qty
 		}

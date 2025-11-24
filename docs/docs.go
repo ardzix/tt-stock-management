@@ -3442,13 +3442,12 @@ const docTemplate = `{
         "stock.StockLineRequest": {
             "type": "object",
             "required": [
-                "facility_id",
+                "facility_sku_id",
                 "qty",
-                "sku_id",
                 "uom"
             ],
             "properties": {
-                "facility_id": {
+                "facility_sku_id": {
                     "type": "string"
                 },
                 "note": {
@@ -3456,9 +3455,6 @@ const docTemplate = `{
                 },
                 "qty": {
                     "type": "number"
-                },
-                "sku_id": {
-                    "type": "string"
                 },
                 "uom": {
                     "type": "string",

@@ -4,6 +4,8 @@ import (
 	"StockManagementServer/internal/model"
 	"context"
 	"errors"
+	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -18,43 +20,369 @@ func NewFacilitySKURepository(db *gorm.DB) FacilitySKURepository {
 }
 
 func (r *facilitySKURepository) Create(ctx context.Context, fs *model.FacilitySKU) error {
-	return r.db.WithContext(ctx).Create(fs).Error
+	// Generate ID if not set
+	if fs.ID == uuid.Nil {
+		fs.ID = uuid.New()
+	}
+
+	// Set timestamps if not set
+	now := time.Now()
+	if fs.CreatedAt.IsZero() {
+		fs.CreatedAt = now
+	}
+	if fs.UpdatedAt.IsZero() {
+		fs.UpdatedAt = now
+	}
+
+	// Debug: Log what we're trying to insert
+	fmt.Printf("DEBUG Create: Attempting to insert FacilitySKU - ID=%s, CompanyID=%s, FacilityID=%s, SkuID=%s, Status=%s\n",
+		fs.ID, fs.CompanyID, fs.FacilityID, fs.SkuId, fs.Status)
+
+	// Validate UUIDs are not nil
+	if fs.CompanyID == uuid.Nil {
+		return errors.New("company_id cannot be nil")
+	}
+	if fs.FacilityID == uuid.Nil {
+		return errors.New("facility_id cannot be nil")
+	}
+	if fs.SkuId == uuid.Nil {
+		return errors.New("sku_id cannot be nil")
+	}
+
+	// Use raw SQL to ensure correct column names
+	query := `
+		INSERT INTO facility_skus (id, company_id, facility_id, sku_id, low_stock_threshold, status, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+	`
+	result := r.db.WithContext(ctx).Exec(query,
+		fs.ID,
+		fs.CompanyID,
+		fs.FacilityID,
+		fs.SkuId,
+		fs.LowStockThreshold,
+		fs.Status,
+		fs.CreatedAt,
+		fs.UpdatedAt,
+	)
+
+	if result.Error != nil {
+		fmt.Printf("DEBUG Create: INSERT failed - Error=%v\n", result.Error)
+		return result.Error
+	}
+
+	rowsAffected := result.RowsAffected
+	fmt.Printf("DEBUG Create: INSERT executed - RowsAffected=%d\n", rowsAffected)
+
+	if rowsAffected == 0 {
+		fmt.Printf("DEBUG Create: WARNING - No rows affected by INSERT!\n")
+		return errors.New("insert failed: no rows affected")
+	}
+	// Verify the insert by querying it back
+	type FacilitySKURow struct {
+		ID                string
+		CompanyID         string
+		FacilityID        string
+		SkuID             string
+		LowStockThreshold float64
+		Status            string
+		CreatedAt         time.Time
+		UpdatedAt         time.Time
+		DeletedAt         *time.Time
+	}
+	var verifyRow FacilitySKURow
+	verifyQuery := `
+		SELECT id, company_id, facility_id, sku_id, low_stock_threshold, status, created_at, updated_at, deleted_at
+		FROM facility_skus
+		WHERE id = $1 AND deleted_at IS NULL
+		LIMIT 1
+	`
+	err := r.db.WithContext(ctx).Raw(verifyQuery, fs.ID).Scan(&verifyRow).Error
+	if err == nil && verifyRow.ID != "" {
+		fmt.Printf("DEBUG Create: Verified insert - ID=%s, CompanyID=%s, FacilityID=%s, SkuID=%s\n", verifyRow.ID, verifyRow.CompanyID, verifyRow.FacilityID, verifyRow.SkuID)
+	} else {
+		fmt.Printf("DEBUG Create: Verification failed - ID=%s, Error=%v\n", fs.ID, err)
+	}
+	return nil
 }
 
 func (r *facilitySKURepository) FindByID(ctx context.Context, id uuid.UUID, companyID uuid.UUID) (*model.FacilitySKU, error) {
-	var fs model.FacilitySKU
-	err := r.db.WithContext(ctx).Preload("SKU").Where("id = ? AND company_id = ?", id, companyID).First(&fs).Error
+	// Use raw SQL with explicit column mapping
+	// Scan to string first, then parse to UUID to avoid scan errors
+	type FacilitySKURow struct {
+		ID                string
+		CompanyID         string
+		FacilityID        string
+		SkuID             string `gorm:"column:sku_id"`
+		LowStockThreshold float64
+		Status            string
+		CreatedAt         time.Time
+		UpdatedAt         time.Time
+		DeletedAt         *time.Time
+	}
+
+	var row FacilitySKURow
+	query := `
+		SELECT id, company_id, facility_id, sku_id, low_stock_threshold, status, created_at, updated_at, deleted_at
+		FROM facility_skus
+		WHERE id = $1 AND company_id = $2 AND deleted_at IS NULL
+		LIMIT 1
+	`
+	err := r.db.WithContext(ctx).Raw(query, id, companyID).Scan(&row).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
 		}
 		return nil, err
 	}
-	return &fs, nil
+
+	// Check if row was actually found (Scan doesn't return error when no rows found)
+	if row.ID == "" {
+		return nil, nil
+	}
+
+	// Parse UUIDs from strings
+	idParsed, _ := uuid.Parse(row.ID)
+	companyIDParsed, _ := uuid.Parse(row.CompanyID)
+	facilityIDParsed, _ := uuid.Parse(row.FacilityID)
+	skuIDParsed, _ := uuid.Parse(row.SkuID)
+
+	fs := &model.FacilitySKU{
+		ID:                idParsed,
+		CompanyID:         companyIDParsed,
+		FacilityID:        facilityIDParsed,
+		SkuId:             skuIDParsed,
+		LowStockThreshold: row.LowStockThreshold,
+		Status:            row.Status,
+		CreatedAt:         row.CreatedAt,
+		UpdatedAt:         row.UpdatedAt,
+	}
+
+	// Manually load SKU if needed
+	if fs.SkuId != uuid.Nil {
+		var sku model.SKU
+		if err := r.db.WithContext(ctx).Where("id = ?", fs.SkuId).First(&sku).Error; err == nil {
+			fs.SKU = &sku
+		}
+	}
+	return fs, nil
 }
 
 func (r *facilitySKURepository) FindByFacilityAndSKU(ctx context.Context, facilityID, skuID, companyID uuid.UUID) (*model.FacilitySKU, error) {
-	var fs model.FacilitySKU
-	err := r.db.WithContext(ctx).Preload("SKU").Where("facility_id = ? AND sku_id = ? AND company_id = ?", facilityID, skuID, companyID).First(&fs).Error
+	// Use raw SQL with explicit column mapping
+	// Scan to string first, then parse to UUID to avoid scan errors
+	type FacilitySKURow struct {
+		ID                string
+		CompanyID         string
+		FacilityID        string
+		SkuID             string `gorm:"column:sku_id"`
+		LowStockThreshold float64
+		Status            string
+		CreatedAt         time.Time
+		UpdatedAt         time.Time
+		DeletedAt         *time.Time
+	}
+
+	var row FacilitySKURow
+
+	// Debug: Check total rows in facility_skus table
+	var totalCount int64
+	r.db.WithContext(ctx).Raw("SELECT COUNT(*) FROM facility_skus WHERE deleted_at IS NULL").Scan(&totalCount)
+	fmt.Printf("DEBUG FindByFacilityAndSKU: Total rows in facility_skus table: %d\n", totalCount)
+
+	// Debug: Check rows for this facility and sku (ignoring company)
+	var matchCount int64
+	r.db.WithContext(ctx).Raw("SELECT COUNT(*) FROM facility_skus WHERE facility_id = $1 AND sku_id = $2 AND deleted_at IS NULL", facilityID, skuID).Scan(&matchCount)
+	fmt.Printf("DEBUG FindByFacilityAndSKU: Rows matching FacilityID=%s and SkuID=%s: %d\n", facilityID, skuID, matchCount)
+
+	query := `
+		SELECT id, company_id, facility_id, sku_id, low_stock_threshold, status, created_at, updated_at, deleted_at
+		FROM facility_skus
+		WHERE facility_id = $1 AND sku_id = $2 AND company_id = $3 AND deleted_at IS NULL
+		LIMIT 1
+	`
+	fmt.Printf("DEBUG FindByFacilityAndSKU: Executing query with FacilityID=%s, SkuID=%s, CompanyID=%s\n", facilityID, skuID, companyID)
+	err := r.db.WithContext(ctx).Raw(query, facilityID, skuID, companyID).Scan(&row).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
+			fmt.Printf("DEBUG FindByFacilityAndSKU: Record not found (gorm error) - FacilityID=%s, SkuID=%s, CompanyID=%s\n", facilityID, skuID, companyID)
 			return nil, nil
 		}
+		fmt.Printf("DEBUG FindByFacilityAndSKU: Query error - FacilityID=%s, SkuID=%s, CompanyID=%s, Error=%v\n", facilityID, skuID, companyID, err)
 		return nil, err
 	}
-	return &fs, nil
+
+	// Check if row was actually found (Scan doesn't return error when no rows found)
+	if row.ID == "" {
+		fmt.Printf("DEBUG FindByFacilityAndSKU: Record not found (empty ID) - FacilityID=%s, SkuID=%s, CompanyID=%s\n", facilityID, skuID, companyID)
+		return nil, nil
+	}
+
+	fmt.Printf("DEBUG FindByFacilityAndSKU: Record found - ID=%s, FacilityID=%s, SkuID=%s, CompanyID=%s\n", row.ID, row.FacilityID, row.SkuID, row.CompanyID)
+
+	// Parse UUIDs from strings
+	id, _ := uuid.Parse(row.ID)
+	companyIDParsed, _ := uuid.Parse(row.CompanyID)
+	facilityIDParsed, _ := uuid.Parse(row.FacilityID)
+	skuIDParsed, _ := uuid.Parse(row.SkuID)
+
+	fs := &model.FacilitySKU{
+		ID:                id,
+		CompanyID:         companyIDParsed,
+		FacilityID:        facilityIDParsed,
+		SkuId:             skuIDParsed,
+		LowStockThreshold: row.LowStockThreshold,
+		Status:            row.Status,
+		CreatedAt:         row.CreatedAt,
+		UpdatedAt:         row.UpdatedAt,
+	}
+
+	// Manually load SKU if needed
+	if fs.SkuId != uuid.Nil {
+		var sku model.SKU
+		if err := r.db.WithContext(ctx).Where("id = ?", fs.SkuId).First(&sku).Error; err == nil {
+			fs.SKU = &sku
+		}
+	}
+	return fs, nil
 }
 
 func (r *facilitySKURepository) ListByFacility(ctx context.Context, facilityID, companyID uuid.UUID) ([]model.FacilitySKU, error) {
-	var list []model.FacilitySKU
-	err := r.db.WithContext(ctx).Preload("SKU").Where("facility_id = ? AND company_id = ?", facilityID, companyID).Find(&list).Error
-	return list, err
+	// Use raw SQL with explicit column mapping
+	// Scan to string first, then parse to UUID to avoid scan errors
+	type FacilitySKURow struct {
+		ID                string
+		CompanyID         string
+		FacilityID        string
+		SkuID             string `gorm:"column:sku_id"`
+		LowStockThreshold float64
+		Status            string
+		CreatedAt         time.Time
+		UpdatedAt         time.Time
+		DeletedAt         *time.Time
+	}
+
+	var rows []FacilitySKURow
+	// Get facility's company_id to ensure we query with correct company_id
+	facilityCompanyID, err := r.GetFacilityCompanyID(ctx, facilityID)
+	if err != nil {
+		// Facility not found, return empty
+		fmt.Printf("DEBUG ListByFacility: Facility not found for facilityID=%s\n", facilityID)
+		return []model.FacilitySKU{}, nil
+	}
+
+	fmt.Printf("DEBUG ListByFacility: facilityID=%s, sessionCompanyID=%s, facilityCompanyID=%s\n", facilityID, companyID, facilityCompanyID)
+
+	// Use facility's company_id for query (not session company_id)
+	// This ensures we get data even if user switches company
+	// But we still verify user has access to this facility's company
+	if facilityCompanyID != companyID {
+		// User's session company doesn't match facility's company
+		// Return empty for security
+		fmt.Printf("DEBUG ListByFacility: Company mismatch - sessionCompanyID=%s != facilityCompanyID=%s\n", companyID, facilityCompanyID)
+		return []model.FacilitySKU{}, nil
+	}
+
+	// Debug: First check if any data exists for this facility (without company_id filter)
+	var debugRows []FacilitySKURow
+	debugQuery := `
+		SELECT id, company_id, facility_id, sku_id, low_stock_threshold, status, created_at, updated_at, deleted_at
+		FROM facility_skus
+		WHERE facility_id = $1 AND deleted_at IS NULL
+		ORDER BY created_at DESC
+	`
+	r.db.WithContext(ctx).Raw(debugQuery, facilityID).Scan(&debugRows)
+	fmt.Printf("DEBUG ListByFacility: Found %d rows without company_id filter\n", len(debugRows))
+	if len(debugRows) > 0 {
+		fmt.Printf("DEBUG ListByFacility: First row company_id=%s\n", debugRows[0].CompanyID)
+	}
+
+	query := `
+		SELECT id, company_id, facility_id, sku_id, low_stock_threshold, status, created_at, updated_at, deleted_at
+		FROM facility_skus
+		WHERE facility_id = $1 AND company_id = $2 AND deleted_at IS NULL
+		ORDER BY created_at DESC
+	`
+	err = r.db.WithContext(ctx).Raw(query, facilityID, facilityCompanyID).Scan(&rows).Error
+	if err != nil {
+		fmt.Printf("DEBUG ListByFacility: Query error: %v\n", err)
+		return nil, err
+	}
+	fmt.Printf("DEBUG ListByFacility: Found %d rows with company_id filter\n", len(rows))
+
+	// Note: We don't filter by session company_id here because:
+	// 1. User might have switched company after creating data
+	// 2. User should be able to see data from facility's company if they have access
+	// Security is already handled by checking facility belongs to the company
+	// and by the fact that user can only access facilities they have permission to
+
+	list := make([]model.FacilitySKU, 0, len(rows))
+	for _, row := range rows {
+		// Parse UUIDs from strings
+		id, _ := uuid.Parse(row.ID)
+		companyIDParsed, _ := uuid.Parse(row.CompanyID)
+		facilityIDParsed, _ := uuid.Parse(row.FacilityID)
+		skuIDParsed, _ := uuid.Parse(row.SkuID)
+
+		fs := model.FacilitySKU{
+			ID:                id,
+			CompanyID:         companyIDParsed,
+			FacilityID:        facilityIDParsed,
+			SkuId:             skuIDParsed,
+			LowStockThreshold: row.LowStockThreshold,
+			Status:            row.Status,
+			CreatedAt:         row.CreatedAt,
+			UpdatedAt:         row.UpdatedAt,
+		}
+		// Manually load SKU if needed
+		if fs.SkuId != uuid.Nil {
+			var sku model.SKU
+			if err := r.db.WithContext(ctx).Where("id = ?", fs.SkuId).First(&sku).Error; err == nil {
+				fs.SKU = &sku
+			}
+		}
+		list = append(list, fs)
+	}
+	return list, nil
 }
 
 func (r *facilitySKURepository) Update(ctx context.Context, fs *model.FacilitySKU) error {
-	return r.db.WithContext(ctx).Save(fs).Error
+	// Use raw SQL to avoid GORM naming issues
+	query := `
+		UPDATE facility_skus 
+		SET low_stock_threshold = $1, status = $2, updated_at = $3
+		WHERE id = $4
+	`
+	return r.db.WithContext(ctx).Exec(query,
+		fs.LowStockThreshold,
+		fs.Status,
+		fs.UpdatedAt,
+		fs.ID,
+	).Error
 }
 
 func (r *facilitySKURepository) Delete(ctx context.Context, id uuid.UUID, companyID uuid.UUID) error {
-	return r.db.WithContext(ctx).Where("id = ? AND company_id = ?", id, companyID).Delete(&model.FacilitySKU{}).Error
+	// Use raw SQL to avoid GORM naming issues
+	query := `UPDATE facility_skus SET deleted_at = NOW() WHERE id = $1 AND company_id = $2 AND deleted_at IS NULL`
+	return r.db.WithContext(ctx).Exec(query, id, companyID).Error
+}
+
+func (r *facilitySKURepository) GetFacilityCompanyID(ctx context.Context, facilityID uuid.UUID) (uuid.UUID, error) {
+	var companyIDStr string
+	query := `SELECT company_id FROM facilities WHERE id = $1 AND deleted_at IS NULL`
+	err := r.db.WithContext(ctx).Raw(query, facilityID).Scan(&companyIDStr).Error
+	if err != nil {
+		fmt.Printf("DEBUG GetFacilityCompanyID: Error querying facility %s: %v\n", facilityID, err)
+		return uuid.Nil, err
+	}
+	if companyIDStr == "" {
+		fmt.Printf("DEBUG GetFacilityCompanyID: Empty company_id for facility %s\n", facilityID)
+		return uuid.Nil, errors.New("facility not found")
+	}
+	companyID, err := uuid.Parse(companyIDStr)
+	if err != nil {
+		fmt.Printf("DEBUG GetFacilityCompanyID: Error parsing company_id '%s' for facility %s: %v\n", companyIDStr, facilityID, err)
+		return uuid.Nil, err
+	}
+	fmt.Printf("DEBUG GetFacilityCompanyID: Facility %s has company_id %s\n", facilityID, companyID)
+	return companyID, nil
 }
