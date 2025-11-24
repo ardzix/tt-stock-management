@@ -83,7 +83,21 @@ func StartApp() error {
 
 	// Swagger documentation route - HARUS didefinisikan sebelum routes.Register
 	// Configure Swagger to use actual API endpoints
-	app.Get("/swagger/*", fiberSwagger.WrapHandler)
+	// Menggunakan All() untuk menangani semua HTTP methods (GET, POST, etc) untuk static assets
+	app.All("/swagger/*", fiberSwagger.WrapHandler)
+	
+	// Route khusus untuk menangani static assets yang dipanggil tanpa /static/
+	// Swagger UI kadang memanggil /swagger/swagger-ui.css padahal seharusnya /swagger/static/swagger-ui.css
+	// Redirect request ke path yang benar
+	app.Get("/swagger/swagger-ui.css", func(c *fiber.Ctx) error {
+		return c.Redirect("/swagger/static/swagger-ui.css", fiber.StatusMovedPermanently)
+	})
+	app.Get("/swagger/swagger-ui-bundle.js", func(c *fiber.Ctx) error {
+		return c.Redirect("/swagger/static/swagger-ui-bundle.js", fiber.StatusMovedPermanently)
+	})
+	app.Get("/swagger/swagger-ui-standalone-preset.js", func(c *fiber.Ctx) error {
+		return c.Redirect("/swagger/static/swagger-ui-standalone-preset.js", fiber.StatusMovedPermanently)
+	})
 
 	routes.Register(app)
 	if err := permissionSeeder.SeedPermissions(app); err != nil {
