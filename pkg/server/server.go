@@ -73,6 +73,10 @@ func StartApp() error {
 		AllowCredentials: false,
 	}))
 
+	// Swagger documentation route - HARUS didefinisikan SEBELUM middleware dan routes lainnya
+	// Configure Swagger to use actual API endpoints
+	app.Get("/swagger/*", fiberSwagger.WrapHandler)
+
 	app.Use(middleware.RequestLogger())
 
 	app.Get("/ping", func(c *fiber.Ctx) error {
@@ -80,10 +84,6 @@ func StartApp() error {
 			"msg": "pong!",
 		})
 	})
-
-	// Swagger documentation route - HARUS didefinisikan sebelum routes.Register
-	// Configure Swagger to use actual API endpoints
-	app.Get("/swagger/*", fiberSwagger.WrapHandler)
 
 	routes.Register(app)
 	if err := permissionSeeder.SeedPermissions(app); err != nil {
