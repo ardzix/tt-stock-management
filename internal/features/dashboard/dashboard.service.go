@@ -51,3 +51,23 @@ func (s *dashboardService) GetTopOutboundProducts(ctx context.Context, companyID
 func (s *dashboardService) GetFacilityStock(ctx context.Context, companyID uuid.UUID) ([]FacilityStockResponse, error) {
 	return s.repo.GetFacilityStock(ctx, companyID)
 }
+
+func (s *dashboardService) GetStockDistribution(ctx context.Context, companyID uuid.UUID) (*StockDistributionResponse, error) {
+	return s.repo.GetStockDistribution(ctx, companyID)
+}
+
+func (s *dashboardService) GetTopMovingSKUs(ctx context.Context, companyID uuid.UUID, days int, limit int) ([]TopMovingSKUResponse, error) {
+	if days < 1 {
+		days = 30 // Default 30 days
+	}
+	if days > 365 {
+		days = 365
+	}
+	if limit < 1 {
+		limit = 10
+	}
+	if limit > 50 {
+		limit = 50
+	}
+	return s.repo.GetTopMovingSKUs(ctx, companyID, days, limit)
+}

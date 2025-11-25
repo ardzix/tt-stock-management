@@ -194,10 +194,20 @@ definitions:
     type: object
   dashboard.DashboardOverviewResponse:
     properties:
+      active_warehouses:
+        description: Active warehouses (facilities)
+        type: integer
+      low_stock_alerts:
+        description: Low Stock Alerts
+        type: integer
       low_stock_count:
         type: integer
       out_of_stock_count:
         type: integer
+      throughput_overview:
+        allOf:
+        - $ref: '#/definitions/dashboard.ThroughputOverview'
+        description: Throughput Overview (Today's Activity)
       today_adjustment_count:
         type: integer
       today_inbound_count:
@@ -205,8 +215,13 @@ definitions:
       today_outbound_count:
         type: integer
       total_facilities:
+        description: Legacy fields (kept for backward compatibility)
         type: integer
+      total_on_hand_quantity:
+        description: Total On-Hand Quantity
+        type: number
       total_skus:
+        description: Core Metrics
         type: integer
       total_stock_value:
         type: number
@@ -216,13 +231,27 @@ definitions:
       facility_id:
         type: string
       facility_name:
+        description: Warehouse name
         type: string
       low_stock_count:
         type: integer
+      percentage:
+        description: Percentage of total stock
+        type: number
       total_qty:
+        description: Stock quantity in this warehouse
         type: number
       total_skus:
         type: integer
+    type: object
+  dashboard.StockDistributionResponse:
+    properties:
+      total_qty:
+        type: number
+      warehouses:
+        items:
+          $ref: '#/definitions/dashboard.FacilityStockResponse'
+        type: array
     type: object
   dashboard.StockMovementResponse:
     properties:
@@ -234,6 +263,51 @@ definitions:
         type: number
       outbound_qty:
         type: number
+    type: object
+  dashboard.ThroughputOverview:
+    properties:
+      adjustment_qty:
+        description: Today's total adjustment quantity
+        type: number
+      inbound_qty:
+        description: Today's total inbound quantity
+        type: number
+      outbound_qty:
+        description: Today's total outbound quantity
+        type: number
+      today_adjustment:
+        description: Today's adjustment transactions count
+        type: integer
+      today_inbound:
+        description: Today's inbound transactions count
+        type: integer
+      today_outbound:
+        description: Today's outbound transactions count
+        type: integer
+    type: object
+  dashboard.TopMovingSKUResponse:
+    properties:
+      category:
+        type: string
+      net_movement:
+        description: Net movement (in - out)
+        type: number
+      on_hand_qty:
+        description: Current stock on hand
+        type: number
+      sku_code:
+        type: string
+      sku_name:
+        type: string
+      total_in_qty:
+        description: Total inbound quantity
+        type: number
+      total_out_qty:
+        description: Total outbound quantity
+        type: number
+      trx_count:
+        description: Transaction count
+        type: integer
     type: object
   dashboard.TopProductResponse:
     properties:
@@ -1386,6 +1460,30 @@ paths:
       summary: Get dashboard overview
       tags:
       - Dashboard
+  /api/v1/dashboard/stock-distribution:
+    get:
+      description: Get stock distribution across all warehouses with percentages
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/dashboard.StockDistributionResponse'
+              type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Get stock distribution per warehouse
+      tags:
+      - Dashboard
   /api/v1/dashboard/stock-movement:
     get:
       description: Get daily stock movement for the last N days
@@ -1448,6 +1546,44 @@ paths:
       security:
       - BearerAuth: []
       summary: Get top inbound products
+      tags:
+      - Dashboard
+  /api/v1/dashboard/top-moving-skus:
+    get:
+      description: Get top moving SKUs based on transaction activity over specified
+        period
+      parameters:
+      - default: 30
+        description: Number of days
+        in: query
+        name: days
+        type: integer
+      - default: 10
+        description: Limit
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dashboard.TopMovingSKUResponse'
+                  type: array
+              type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Get top moving SKUs
       tags:
       - Dashboard
   /api/v1/dashboard/top-outbound:

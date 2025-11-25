@@ -143,6 +143,8 @@ func RouteV1(r fiber.Router) {
 	authRoute.Get("/dashboard/top-inbound", dashboardHandler.GetTopInboundProducts)
 	authRoute.Get("/dashboard/top-outbound", dashboardHandler.GetTopOutboundProducts)
 	authRoute.Get("/dashboard/facility-stock", dashboardHandler.GetFacilityStock)
+	authRoute.Get("/dashboard/stock-distribution", dashboardHandler.GetStockDistribution)
+	authRoute.Get("/dashboard/top-moving-skus", dashboardHandler.GetTopMovingSKUs)
 
 	// Import routes
 	importService := importdata.NewImportService(db)

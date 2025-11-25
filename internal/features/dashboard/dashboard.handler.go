@@ -138,3 +138,54 @@ func (h *DashboardHandler) GetFacilityStock(c *fiber.Ctx) error {
 
 	return helper.SendSuccess(c, fiber.StatusOK, "Facility stock summary retrieved successfully", result)
 }
+
+// GetStockDistribution godoc
+// @Summary Get stock distribution per warehouse
+// @Description Get stock distribution across all warehouses with percentages
+// @Tags Dashboard
+// @Produce json
+// @Success 200 {object} helper.Response{data=StockDistributionResponse}
+// @Failure 500 {object} helper.Response
+// @Security BearerAuth
+// @Router /api/v1/dashboard/stock-distribution [get]
+func (h *DashboardHandler) GetStockDistribution(c *fiber.Ctx) error {
+	companyID, err := helper.GetCompanyIDFromFiberContext(c)
+	if err != nil {
+		return helper.SendUnauthorized(c, "Unauthorized")
+	}
+
+	result, err := h.service.GetStockDistribution(c.Context(), companyID)
+	if err != nil {
+		return helper.SendInternalServerError(c, err.Error())
+	}
+
+	return helper.SendSuccess(c, fiber.StatusOK, "Stock distribution retrieved successfully", result)
+}
+
+// GetTopMovingSKUs godoc
+// @Summary Get top moving SKUs
+// @Description Get top moving SKUs based on transaction activity over specified period
+// @Tags Dashboard
+// @Produce json
+// @Param days query int false "Number of days" default(30)
+// @Param limit query int false "Limit" default(10)
+// @Success 200 {object} helper.Response{data=[]TopMovingSKUResponse}
+// @Failure 500 {object} helper.Response
+// @Security BearerAuth
+// @Router /api/v1/dashboard/top-moving-skus [get]
+func (h *DashboardHandler) GetTopMovingSKUs(c *fiber.Ctx) error {
+	companyID, err := helper.GetCompanyIDFromFiberContext(c)
+	if err != nil {
+		return helper.SendUnauthorized(c, "Unauthorized")
+	}
+
+	days, _ := strconv.Atoi(c.Query("days", "30"))
+	limit, _ := strconv.Atoi(c.Query("limit", "10"))
+
+	result, err := h.service.GetTopMovingSKUs(c.Context(), companyID, days, limit)
+	if err != nil {
+		return helper.SendInternalServerError(c, err.Error())
+	}
+
+	return helper.SendSuccess(c, fiber.StatusOK, "Top moving SKUs retrieved successfully", result)
+}

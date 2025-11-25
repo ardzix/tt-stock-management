@@ -623,6 +623,49 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/dashboard/stock-distribution": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Get stock distribution across all warehouses with percentages",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Dashboard"
+                ],
+                "summary": "Get stock distribution per warehouse",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dashboard.StockDistributionResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/dashboard/stock-movement": {
             "get": {
                 "security": [
@@ -717,6 +760,68 @@ const docTemplate = `{
                                             "type": "array",
                                             "items": {
                                                 "$ref": "#/definitions/dashboard.TopProductResponse"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/dashboard/top-moving-skus": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Get top moving SKUs based on transaction activity over specified period",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Dashboard"
+                ],
+                "summary": "Get top moving SKUs",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "default": 30,
+                        "description": "Number of days",
+                        "name": "days",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 10,
+                        "description": "Limit",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/dashboard.TopMovingSKUResponse"
                                             }
                                         }
                                     }
@@ -4246,11 +4351,27 @@ const docTemplate = `{
         "dashboard.DashboardOverviewResponse": {
             "type": "object",
             "properties": {
+                "active_warehouses": {
+                    "description": "Active warehouses (facilities)",
+                    "type": "integer"
+                },
+                "low_stock_alerts": {
+                    "description": "Low Stock Alerts",
+                    "type": "integer"
+                },
                 "low_stock_count": {
                     "type": "integer"
                 },
                 "out_of_stock_count": {
                     "type": "integer"
+                },
+                "throughput_overview": {
+                    "description": "Throughput Overview (Today's Activity)",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/dashboard.ThroughputOverview"
+                        }
+                    ]
                 },
                 "today_adjustment_count": {
                     "type": "integer"
@@ -4262,9 +4383,15 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "total_facilities": {
+                    "description": "Legacy fields (kept for backward compatibility)",
                     "type": "integer"
                 },
+                "total_on_hand_quantity": {
+                    "description": "Total On-Hand Quantity",
+                    "type": "number"
+                },
                 "total_skus": {
+                    "description": "Core Metrics",
                     "type": "integer"
                 },
                 "total_stock_value": {
@@ -4279,16 +4406,36 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "facility_name": {
+                    "description": "Warehouse name",
                     "type": "string"
                 },
                 "low_stock_count": {
                     "type": "integer"
                 },
+                "percentage": {
+                    "description": "Percentage of total stock",
+                    "type": "number"
+                },
                 "total_qty": {
+                    "description": "Stock quantity in this warehouse",
                     "type": "number"
                 },
                 "total_skus": {
                     "type": "integer"
+                }
+            }
+        },
+        "dashboard.StockDistributionResponse": {
+            "type": "object",
+            "properties": {
+                "total_qty": {
+                    "type": "number"
+                },
+                "warehouses": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dashboard.FacilityStockResponse"
+                    }
                 }
             }
         },
@@ -4306,6 +4453,69 @@ const docTemplate = `{
                 },
                 "outbound_qty": {
                     "type": "number"
+                }
+            }
+        },
+        "dashboard.ThroughputOverview": {
+            "type": "object",
+            "properties": {
+                "adjustment_qty": {
+                    "description": "Today's total adjustment quantity",
+                    "type": "number"
+                },
+                "inbound_qty": {
+                    "description": "Today's total inbound quantity",
+                    "type": "number"
+                },
+                "outbound_qty": {
+                    "description": "Today's total outbound quantity",
+                    "type": "number"
+                },
+                "today_adjustment": {
+                    "description": "Today's adjustment transactions count",
+                    "type": "integer"
+                },
+                "today_inbound": {
+                    "description": "Today's inbound transactions count",
+                    "type": "integer"
+                },
+                "today_outbound": {
+                    "description": "Today's outbound transactions count",
+                    "type": "integer"
+                }
+            }
+        },
+        "dashboard.TopMovingSKUResponse": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "type": "string"
+                },
+                "net_movement": {
+                    "description": "Net movement (in - out)",
+                    "type": "number"
+                },
+                "on_hand_qty": {
+                    "description": "Current stock on hand",
+                    "type": "number"
+                },
+                "sku_code": {
+                    "type": "string"
+                },
+                "sku_name": {
+                    "type": "string"
+                },
+                "total_in_qty": {
+                    "description": "Total inbound quantity",
+                    "type": "number"
+                },
+                "total_out_qty": {
+                    "description": "Total outbound quantity",
+                    "type": "number"
+                },
+                "trx_count": {
+                    "description": "Transaction count",
+                    "type": "integer"
                 }
             }
         },
