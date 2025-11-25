@@ -2130,7 +2130,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Get current stock balance across facilities",
+                "description": "Get current stock balance across facilities with detailed information including SKU code, name, category, warehouse, quantity, unit of measure, min/max stock, status, and last movement date",
                 "produces": [
                     "application/json"
                 ],
@@ -4607,6 +4607,9 @@ const docTemplate = `{
                 "unit"
             ],
             "properties": {
+                "category": {
+                    "type": "string"
+                },
                 "description": {
                     "type": "string"
                 },
@@ -4650,6 +4653,9 @@ const docTemplate = `{
         "sku.SKUResponse": {
             "type": "object",
             "properties": {
+                "category": {
+                    "type": "string"
+                },
                 "created_at": {
                     "type": "string"
                 },
@@ -4687,6 +4693,9 @@ const docTemplate = `{
                 "unit"
             ],
             "properties": {
+                "category": {
+                    "type": "string"
+                },
                 "description": {
                     "type": "string"
                 },
@@ -4806,13 +4815,23 @@ const docTemplate = `{
         "stock.OnHandStockResponse": {
             "type": "object",
             "properties": {
+                "category": {
+                    "type": "string"
+                },
                 "facility_id": {
+                    "description": "for backward compatibility",
                     "type": "string"
                 },
-                "facility_name": {
+                "last_movement": {
+                    "description": "from last stock transaction",
                     "type": "string"
                 },
-                "low_stock_threshold": {
+                "max_stock": {
+                    "description": "high_stock_threshold",
+                    "type": "number"
+                },
+                "min_stock": {
+                    "description": "low_stock_threshold",
                     "type": "number"
                 },
                 "on_hand_qty": {
@@ -4822,6 +4841,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "sku_id": {
+                    "description": "for backward compatibility",
                     "type": "string"
                 },
                 "sku_name": {
@@ -4830,7 +4850,12 @@ const docTemplate = `{
                 "status": {
                     "type": "string"
                 },
-                "updated_at": {
+                "unit_of_measure": {
+                    "description": "from SKU.Unit",
+                    "type": "string"
+                },
+                "warehouse": {
+                    "description": "facility_name",
                     "type": "string"
                 }
             }

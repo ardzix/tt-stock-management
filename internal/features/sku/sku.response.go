@@ -13,6 +13,7 @@ type SKUResponse struct {
 	SKUCode     string     `json:"sku_code"`
 	Name        string     `json:"name"`
 	Description string     `json:"description"`
+	Category    string     `json:"category"`
 	Unit        string     `json:"unit"`
 	Status      string     `json:"status"`
 	CreatedAt   time.Time  `json:"created_at"`
@@ -27,6 +28,7 @@ func ToSKUResponse(sku *model.SKU) *SKUResponse {
 		SKUCode:     sku.SKUCode,
 		Name:        sku.Name,
 		Description: sku.Description,
+		Category:    sku.Category,
 		Unit:        sku.Unit,
 		Status:      sku.Status,
 		CreatedAt:   sku.CreatedAt,

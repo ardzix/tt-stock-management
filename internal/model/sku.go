@@ -12,6 +12,7 @@ type SKU struct {
 	SKUCode     string         `gorm:"type:varchar(100);not null;uniqueIndex" json:"sku_code"`
 	Name        string         `gorm:"type:varchar(255);not null" json:"name"`
 	Description string         `gorm:"type:text" json:"description"`
+	Category    string         `gorm:"type:text" json:"category"`
 	Unit        string         `gorm:"type:varchar(50);not null" json:"unit"`
 	Status      string         `gorm:"type:varchar(20);not null;default:'active'" json:"status"`
 	CreatedAt   time.Time      `json:"created_at"`

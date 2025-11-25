@@ -166,22 +166,33 @@ func (r *stockRepository) ListOnHandStock(ctx context.Context, companyID uuid.UU
 	var results []OnHandStockResponse
 	var total int64
 
+	// Build base query dengan subquery untuk last_movement
 	query := r.db.WithContext(ctx).
 		Table("stock_balances").
 		Select(`
-			stock_balances.facility_id,
-			facilities.name as facility_name,
-			stock_balances.sku_id,
 			skus.sku_code,
 			skus.name as sku_name,
+			COALESCE(skus.category, '') as category,
+			facilities.name as warehouse,
 			stock_balances.on_hand_qty,
-			COALESCE(facility_skus.low_stock_threshold, 0) as low_stock_threshold,
+			skus.unit as unit_of_measure,
+			COALESCE(facility_skus.low_stock_threshold, 0) as min_stock,
+			COALESCE(facility_skus.high_stock_threshold, 0) as max_stock,
 			CASE 
 				WHEN stock_balances.on_hand_qty = 0 THEN 'out_of_stock'
 				WHEN stock_balances.on_hand_qty <= COALESCE(facility_skus.low_stock_threshold, 0) THEN 'low'
 				ELSE 'available'
 			END as status,
-			stock_balances.updated_at
+			(
+				SELECT MAX(st.trx_date)
+				FROM stock_transactions st
+				INNER JOIN stock_transaction_lines stl ON stl.transaction_id = st.id
+				WHERE st.company_id = stock_balances.company_id
+					AND stl.facility_id = stock_balances.facility_id
+					AND stl.sku_id = stock_balances.sku_id
+			) as last_movement,
+			stock_balances.facility_id,
+			stock_balances.sku_id
 		`).
 		Joins("JOIN facilities ON facilities.id = stock_balances.facility_id").
 		Joins("JOIN skus ON skus.id = stock_balances.sku_id").

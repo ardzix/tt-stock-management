@@ -136,7 +136,7 @@ func (h *StockHandler) ListTransactions(c *fiber.Ctx) error {
 
 // ListOnHandStock godoc
 // @Summary List on-hand stock
-// @Description Get current stock balance across facilities
+// @Description Get current stock balance across facilities with detailed information including SKU code, name, category, warehouse, quantity, unit of measure, min/max stock, status, and last movement date
 // @Tags Stock Balance
 // @Produce json
 // @Param facility_id query string false "Filter by facility"

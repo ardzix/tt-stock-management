@@ -31,6 +31,7 @@ func (s *skuService) Create(ctx context.Context, req *CreateSKURequest) (*SKURes
 		SKUCode:     req.SKUCode,
 		Name:        req.Name,
 		Description: req.Description,
+		Category:    req.Category,
 		Unit:        req.Unit,
 		Status:      "active",
 	}
@@ -100,6 +101,7 @@ func (s *skuService) Update(ctx context.Context, id uuid.UUID, req *UpdateSKUReq
 
 	sku.Name = req.Name
 	sku.Description = req.Description
+	sku.Category = req.Category
 	sku.Unit = req.Unit
 	sku.Status = req.Status
 

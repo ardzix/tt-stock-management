@@ -83,15 +83,18 @@ type ListStockTransactionResponse struct {
 }
 
 type OnHandStockResponse struct {
-	FacilityID        uuid.UUID `json:"facility_id"`
-	FacilityName      string    `json:"facility_name"`
-	SKUID             uuid.UUID `json:"sku_id"`
-	SKUCode           string    `json:"sku_code"`
-	SKUName           string    `json:"sku_name"`
-	OnHandQty         float64   `json:"on_hand_qty"`
-	LowStockThreshold float64   `json:"low_stock_threshold"`
-	Status            string    `json:"status"`
-	UpdatedAt         time.Time `json:"updated_at"`
+	SKUCode           string     `json:"sku_code"`
+	SKUName           string     `json:"sku_name"`
+	Category          string     `json:"category"`
+	Warehouse         string     `json:"warehouse"` // facility_name
+	OnHandQty         float64    `json:"on_hand_qty"`
+	UnitOfMeasure     string     `json:"unit_of_measure"` // from SKU.Unit
+	MinStock          float64    `json:"min_stock"`        // low_stock_threshold
+	MaxStock          float64    `json:"max_stock"`        // high_stock_threshold
+	Status            string     `json:"status"`
+	LastMovement      *time.Time `json:"last_movement,omitempty"` // from last stock transaction
+	FacilityID        uuid.UUID  `json:"facility_id,omitempty"`   // for backward compatibility
+	SKUID             uuid.UUID  `json:"sku_id,omitempty"`        // for backward compatibility
 }
 
 type ListOnHandStockResponse struct {

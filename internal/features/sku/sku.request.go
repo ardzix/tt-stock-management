@@ -5,6 +5,7 @@ type CreateSKURequest struct {
 	SKUCode     string `json:"sku_code" validate:"required,max=100"`
 	Name        string `json:"name" validate:"required,max=255"`
 	Description string `json:"description"`
+	Category    string `json:"category"`
 	Unit        string `json:"unit" validate:"required,max=50"`
 }
 
@@ -12,6 +13,7 @@ type CreateSKURequest struct {
 type UpdateSKURequest struct {
 	Name        string `json:"name" validate:"required,max=255"`
 	Description string `json:"description"`
+	Category    string `json:"category"`
 	Unit        string `json:"unit" validate:"required,max=50"`
 	Status      string `json:"status" validate:"required,oneof=active inactive"`
 }

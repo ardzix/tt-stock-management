@@ -432,6 +432,8 @@ definitions:
     type: object
   sku.CreateSKURequest:
     properties:
+      category:
+        type: string
       description:
         type: string
       name:
@@ -465,6 +467,8 @@ definitions:
     type: object
   sku.SKUResponse:
     properties:
+      category:
+        type: string
       created_at:
         type: string
       deleted_at:
@@ -486,6 +490,8 @@ definitions:
     type: object
   sku.UpdateSKURequest:
     properties:
+      category:
+        type: string
       description:
         type: string
       name:
@@ -572,23 +578,36 @@ definitions:
     type: object
   stock.OnHandStockResponse:
     properties:
+      category:
+        type: string
       facility_id:
+        description: for backward compatibility
         type: string
-      facility_name:
+      last_movement:
+        description: from last stock transaction
         type: string
-      low_stock_threshold:
+      max_stock:
+        description: high_stock_threshold
+        type: number
+      min_stock:
+        description: low_stock_threshold
         type: number
       on_hand_qty:
         type: number
       sku_code:
         type: string
       sku_id:
+        description: for backward compatibility
         type: string
       sku_name:
         type: string
       status:
         type: string
-      updated_at:
+      unit_of_measure:
+        description: from SKU.Unit
+        type: string
+      warehouse:
+        description: facility_name
         type: string
     type: object
   stock.StockLineRequest:
@@ -2283,7 +2302,9 @@ paths:
       - SKU
   /api/v1/stock/on-hand:
     get:
-      description: Get current stock balance across facilities
+      description: Get current stock balance across facilities with detailed information
+        including SKU code, name, category, warehouse, quantity, unit of measure,
+        min/max stock, status, and last movement date
       parameters:
       - description: Filter by facility
         in: query

@@ -113,6 +113,7 @@ func (s *importService) ImportSKUAndFacilitySKU(ctx context.Context, companyID, 
 					Name:        skuName,
 					Unit:        skuUnit,
 					Description: skuDescription,
+					Category:    "", // Category not in CSV import format, can be updated later
 					Status:      "active",
 				}
 				if err := tx.Create(&sku).Error; err != nil {
