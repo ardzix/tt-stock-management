@@ -13,6 +13,8 @@ type FacilityResponse struct {
 	Code      string     `json:"code"`
 	Name      string     `json:"name"`
 	Address   string     `json:"address"`
+	City      string     `json:"city"`
+	Capacity  float64    `json:"capacity"`
 	Status    string     `json:"status"`
 	CreatedAt time.Time  `json:"created_at"`
 	UpdatedAt time.Time  `json:"updated_at"`
@@ -26,6 +28,8 @@ func ToFacilityResponse(f *model.Facility) *FacilityResponse {
 		Code:      f.Code,
 		Name:      f.Name,
 		Address:   f.Address,
+		City:      f.City,
+		Capacity:  f.Capacity,
 		Status:    f.Status,
 		CreatedAt: f.CreatedAt,
 		UpdatedAt: f.UpdatedAt,

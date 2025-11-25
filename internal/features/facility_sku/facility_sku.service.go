@@ -54,11 +54,13 @@ func (s *facilitySKUService) AssignSKU(ctx context.Context, facilityID, companyI
 	fmt.Printf("DEBUG AssignSKU: No existing assignment found, proceeding with creation\n")
 
 	fs := &model.FacilitySKU{
-		CompanyID:         actualCompanyID,
-		FacilityID:        facilityID,
-		SkuId:             skuID,
-		LowStockThreshold: req.LowStockThreshold,
-		Status:            "active",
+		CompanyID:          actualCompanyID,
+		FacilityID:         facilityID,
+		SkuId:              skuID,
+		Description:        req.Description,
+		LowStockThreshold:  req.LowStockThreshold,
+		HighStockThreshold: req.HighStockThreshold,
+		Status:             "active",
 	}
 
 	fmt.Printf("DEBUG AssignSKU: About to create FacilitySKU - CompanyID=%s, FacilityID=%s, SkuID=%s, Threshold=%f\n",
@@ -114,7 +116,9 @@ func (s *facilitySKUService) UpdateThreshold(ctx context.Context, facilityID, sk
 		return nil, errors.New("SKU assignment not found")
 	}
 
+	fs.Description = req.Description
 	fs.LowStockThreshold = req.LowStockThreshold
+	fs.HighStockThreshold = req.HighStockThreshold
 	fs.Status = req.Status
 
 	if err := s.repo.Update(ctx, fs); err != nil {

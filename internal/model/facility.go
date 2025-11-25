@@ -13,6 +13,8 @@ type Facility struct {
 	Code      string         `gorm:"type:varchar(50);not null" json:"code"`
 	Name      string         `gorm:"type:varchar(255);not null" json:"name"`
 	Address   string         `gorm:"type:text" json:"address"`
+	City      string         `gorm:"type:varchar(100)" json:"city"`
+	Capacity  float64        `gorm:"type:decimal(15,2);default:0" json:"capacity"`
 	Status    string         `gorm:"type:varchar(20);not null;default:'active'" json:"status"`
 	CreatedAt time.Time      `json:"created_at"`
 	UpdatedAt time.Time      `json:"updated_at"`

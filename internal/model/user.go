@@ -8,13 +8,14 @@ import (
 )
 
 type User struct {
-	ID        uuid.UUID `json:"id" gorm:"type:uuid;primarykey"`
-	Email     string    `json:"email" gorm:"type:varchar(255);"`
-	Password  string    `json:"-" gorm:"type:varchar(100);"`
-	FirstName string    `json:"first_name" gorm:"type:varchar(100);"`
-	LastName  string    `json:"last_name" gorm:"type:varchar(100);"`
-	RoleID    uuid.UUID `json:"role_id"` // Deprecated: will be removed, use UserCompany instead
-	CompanyID uuid.UUID `json:"company_id"` // Deprecated: will be removed, use UserCompany instead
+	ID            uuid.UUID `json:"id" gorm:"type:uuid;primarykey"`
+	Email         string    `json:"email" gorm:"type:varchar(255);"`
+	Password      string    `json:"-" gorm:"type:varchar(100);"`
+	FirstName     string    `json:"first_name" gorm:"type:varchar(100);"`
+	LastName      string    `json:"last_name" gorm:"type:varchar(100);"`
+	IsSuperadmin  bool      `json:"is_superadmin" gorm:"type:boolean;default:false"`
+	RoleID        uuid.UUID `json:"role_id"`    // Deprecated: will be removed, use UserCompany instead
+	CompanyID     uuid.UUID `json:"company_id"` // Deprecated: will be removed, use UserCompany instead
 
 	CreatedAt time.Time      `json:"created_at"`
 	UpdatedAt time.Time      `json:"updated_at"`

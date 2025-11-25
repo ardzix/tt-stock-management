@@ -8,12 +8,15 @@ import (
 	"StockManagementServer/internal/features/dashboard"
 	"StockManagementServer/internal/features/facility"
 	"StockManagementServer/internal/features/facility_sku"
+	importdata "StockManagementServer/internal/features/import"
 	"StockManagementServer/internal/features/permission"
 	"StockManagementServer/internal/features/role"
 	"StockManagementServer/internal/features/sku"
 	"StockManagementServer/internal/features/stock"
+	"StockManagementServer/internal/features/superadmin"
 	"StockManagementServer/internal/features/user"
 	"StockManagementServer/internal/features/user_company"
+	"StockManagementServer/internal/features/vehicle"
 	"StockManagementServer/internal/middleware"
 	"time"
 
@@ -111,6 +114,17 @@ func RouteV1(r fiber.Router) {
 	authRoute.Put("/facilities/:facility_id/skus/:sku_id", facilitySKUHandler.UpdateThreshold)
 	authRoute.Delete("/facilities/:facility_id/skus/:sku_id", facilitySKUHandler.UnassignSKU)
 
+	// Vehicle routes
+	vehicleRepo := vehicle.NewVehicleRepository(db)
+	vehicleService := vehicle.NewVehicleService(vehicleRepo)
+	vehicleHandler := vehicle.NewVehicleHandler(vehicleService)
+	authRoute.Get("/vehicles", vehicleHandler.ListVehicles)
+	authRoute.Get("/vehicles/:id", vehicleHandler.GetVehicle)
+	authRoute.Post("/vehicles", vehicleHandler.CreateVehicle)
+	authRoute.Put("/vehicles/:id", vehicleHandler.UpdateVehicle)
+	authRoute.Delete("/vehicles/:id", vehicleHandler.DeleteVehicle)
+	authRoute.Get("/facilities/:facility_id/vehicles", vehicleHandler.ListVehiclesByFacility)
+
 	// Stock Transaction routes
 	stockRepo := stock.NewStockRepository(db)
 	stockService := stock.NewStockService(stockRepo, facilitySKURepo)
@@ -129,4 +143,35 @@ func RouteV1(r fiber.Router) {
 	authRoute.Get("/dashboard/top-inbound", dashboardHandler.GetTopInboundProducts)
 	authRoute.Get("/dashboard/top-outbound", dashboardHandler.GetTopOutboundProducts)
 	authRoute.Get("/dashboard/facility-stock", dashboardHandler.GetFacilityStock)
+
+	// Import routes
+	importService := importdata.NewImportService(db)
+	importHandler := importdata.NewImportHandler(importService)
+	authRoute.Post("/import/sku-facility-sku", importHandler.ImportSKUAndFacilitySKU)
+	authRoute.Post("/import/stock-adjustment", importHandler.ImportStockAdjustment)
+
+	// Superadmin routes - require both AuthMiddleware and SuperadminMiddleware
+	superadminRoute := authRoute.Group("/superadmin", middleware.SuperadminMiddleware)
+	superadminRepo := superadmin.NewSuperadminRepository(db)
+	superadminService := superadmin.NewSuperadminService(superadminRepo)
+	superadminHandler := superadmin.NewSuperadminHandler(superadminService)
+
+	// User management
+	superadminRoute.Get("/users", superadminHandler.ListUsers)
+	superadminRoute.Get("/users/:id", superadminHandler.GetUser)
+	superadminRoute.Post("/users", superadminHandler.CreateUser)
+	superadminRoute.Put("/users/:id", superadminHandler.UpdateUser)
+	superadminRoute.Delete("/users/:id", superadminHandler.DeleteUser)
+
+	// Company management
+	superadminRoute.Get("/companies", superadminHandler.ListCompanies)
+	superadminRoute.Get("/companies/:id", superadminHandler.GetCompany)
+	superadminRoute.Post("/companies", superadminHandler.CreateCompany)
+	superadminRoute.Put("/companies/:id", superadminHandler.UpdateCompany)
+	superadminRoute.Delete("/companies/:id", superadminHandler.DeleteCompany)
+
+	// User-Company assignment
+	superadminRoute.Post("/assign-user", superadminHandler.AssignUserToCompany)
+	superadminRoute.Get("/users/:user_id/companies", superadminHandler.GetUserCompanies)
+	superadminRoute.Delete("/users/:user_id/companies/:company_id", superadminHandler.RemoveUserFromCompany)
 }

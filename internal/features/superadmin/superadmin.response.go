@@ -1,0 +1,145 @@
+package superadmin
+
+import (
+	"StockManagementServer/internal/model"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// User responses
+type UserSummaryResponse struct {
+	ID           uuid.UUID `json:"id"`
+	Email        string    `json:"email"`
+	FirstName    string    `json:"first_name"`
+	LastName     string    `json:"last_name"`
+	IsSuperadmin bool      `json:"is_superadmin"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
+type UserDetailResponse struct {
+	ID           uuid.UUID                 `json:"id"`
+	Email        string                    `json:"email"`
+	FirstName    string                    `json:"first_name"`
+	LastName     string                    `json:"last_name"`
+	IsSuperadmin bool                      `json:"is_superadmin"`
+	Companies    []UserCompanyAssignment   `json:"companies,omitempty"`
+	CreatedAt    time.Time                 `json:"created_at"`
+	UpdatedAt    time.Time                 `json:"updated_at"`
+}
+
+type UserCompanyAssignment struct {
+	CompanyID   uuid.UUID `json:"company_id"`
+	CompanyName string    `json:"company_name"`
+	RoleID      uuid.UUID `json:"role_id"`
+	RoleName    string    `json:"role_name"`
+	IsDefault   bool      `json:"is_default"`
+}
+
+type ListUsersResponse struct {
+	Data       []UserSummaryResponse `json:"data"`
+	Total      int64                 `json:"total"`
+	Page       int                   `json:"page"`
+	Limit      int                   `json:"limit"`
+	TotalPages int                   `json:"total_pages"`
+}
+
+// Company responses
+type CompanySummaryResponse struct {
+	ID        uuid.UUID `json:"id"`
+	Name      string    `json:"name"`
+	Email     string    `json:"email"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type CompanyDetailResponse struct {
+	ID        uuid.UUID `json:"id"`
+	Name      string    `json:"name"`
+	PICName   string    `json:"pic_name"`
+	Address   string    `json:"address"`
+	Email     string    `json:"email"`
+	Logo      string    `json:"logo"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+type ListCompaniesResponse struct {
+	Data       []CompanySummaryResponse `json:"data"`
+	Total      int64                    `json:"total"`
+	Page       int                      `json:"page"`
+	Limit      int                      `json:"limit"`
+	TotalPages int                      `json:"total_pages"`
+}
+
+// User-Company assignment responses
+type UserCompaniesResponse struct {
+	UserID    uuid.UUID               `json:"user_id"`
+	Companies []UserCompanyAssignment `json:"companies"`
+}
+
+// Helper functions
+func ToUserSummaryResponse(u *model.User) UserSummaryResponse {
+	return UserSummaryResponse{
+		ID:           u.ID,
+		Email:        u.Email,
+		FirstName:    u.FirstName,
+		LastName:     u.LastName,
+		IsSuperadmin: u.IsSuperadmin,
+		CreatedAt:    u.CreatedAt,
+	}
+}
+
+func ToUserDetailResponse(u *model.User) *UserDetailResponse {
+	resp := &UserDetailResponse{
+		ID:           u.ID,
+		Email:        u.Email,
+		FirstName:    u.FirstName,
+		LastName:     u.LastName,
+		IsSuperadmin: u.IsSuperadmin,
+		CreatedAt:    u.CreatedAt,
+		UpdatedAt:    u.UpdatedAt,
+	}
+
+	if len(u.UserCompanies) > 0 {
+		resp.Companies = make([]UserCompanyAssignment, 0, len(u.UserCompanies))
+		for _, uc := range u.UserCompanies {
+			assignment := UserCompanyAssignment{
+				CompanyID: uc.CompanyID,
+				RoleID:    uc.RoleID,
+				IsDefault: uc.IsDefault,
+			}
+			if uc.Company != nil {
+				assignment.CompanyName = uc.Company.Name
+			}
+			if uc.Role != nil {
+				assignment.RoleName = uc.Role.Name
+			}
+			resp.Companies = append(resp.Companies, assignment)
+		}
+	}
+
+	return resp
+}
+
+func ToCompanySummaryResponse(c *model.Company) CompanySummaryResponse {
+	return CompanySummaryResponse{
+		ID:        c.ID,
+		Name:      c.Name,
+		Email:     c.Email,
+		CreatedAt: c.CreatedAt,
+	}
+}
+
+func ToCompanyDetailResponse(c *model.Company) *CompanyDetailResponse {
+	return &CompanyDetailResponse{
+		ID:        c.ID,
+		Name:      c.Name,
+		PICName:   c.PICName,
+		Address:   c.Address,
+		Email:     c.Email,
+		Logo:      c.Logo,
+		CreatedAt: c.CreatedAt,
+		UpdatedAt: c.UpdatedAt,
+	}
+}
+

@@ -26,6 +26,8 @@ type StockTransactionResponse struct {
 	TrxDate       time.Time           `json:"trx_date"`
 	ReferenceNo   string              `json:"reference_no"`
 	ReferenceType string              `json:"reference_type"`
+	Purpose       string              `json:"purpose"`
+	Endpoint      string              `json:"endpoint"`
 	Note          string              `json:"note"`
 	CreatedBy     uuid.UUID           `json:"created_by"`
 	CreatedAt     time.Time           `json:"created_at"`
@@ -40,6 +42,8 @@ func ToStockTransactionResponse(st *model.StockTransaction) *StockTransactionRes
 		TrxDate:       st.TrxDate,
 		ReferenceNo:   st.ReferenceNo,
 		ReferenceType: st.ReferenceType,
+		Purpose:       st.Purpose,
+		Endpoint:      st.Endpoint,
 		Note:          st.Note,
 		CreatedBy:     st.CreatedBy,
 		CreatedAt:     st.CreatedAt,

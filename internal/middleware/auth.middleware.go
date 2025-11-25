@@ -126,3 +126,26 @@ func unauthorized(ctx *fiber.Ctx, message string) error {
 		Message: message,
 	})
 }
+
+// SuperadminMiddleware checks if the user is a superadmin
+// This middleware must be called after AuthMiddleware
+func SuperadminMiddleware(ctx *fiber.Ctx) error {
+	user, ok := ctx.Locals("user").(model.User)
+	if !ok {
+		return ctx.Status(fiber.StatusUnauthorized).JSON(helper.Response{
+			Code:    fiber.StatusUnauthorized,
+			Success: false,
+			Message: "Unauthorized: user not found in context",
+		})
+	}
+
+	if !user.IsSuperadmin {
+		return ctx.Status(fiber.StatusForbidden).JSON(helper.Response{
+			Code:    fiber.StatusForbidden,
+			Success: false,
+			Message: "Forbidden: superadmin access required",
+		})
+	}
+
+	return ctx.Next()
+}

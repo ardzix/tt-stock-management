@@ -56,6 +56,11 @@ func (service *AuthService) generateToken(user *model.User, tokenType string) (s
 }
 
 func (service *AuthService) Register(request *RegisterRequest) (*RegisterResponse, error) {
+	// Validate password strength
+	if err := helper.ValidateStrongPassword(request.Password); err != nil {
+		return nil, err
+	}
+
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(request.Password), bcrypt.DefaultCost)
 	if err != nil {
 		helper.Exception(err)

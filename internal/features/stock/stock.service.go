@@ -60,18 +60,20 @@ func (s *stockService) CreateTransaction(ctx context.Context, companyID, userID 
 		}
 	}()
 
-		// Create stock transaction
-		st := &model.StockTransaction{
-			CompanyID:      companyID,
-			TrxNo:          trxNo,
-			TrxType:        req.TrxType,
-			TrxDate:        trxDate,
-			ReferenceNo:    req.ReferenceNo,
-			ReferenceType:  req.ReferenceType,
-			Note:           req.Note,
-			IdempotencyKey: idempotencyKey,
-			CreatedBy:      userID,
-		}
+	// Create stock transaction
+	st := &model.StockTransaction{
+		CompanyID:      companyID,
+		TrxNo:          trxNo,
+		TrxType:        req.TrxType,
+		TrxDate:        trxDate,
+		ReferenceNo:    req.ReferenceNo,
+		ReferenceType:  req.ReferenceType,
+		Purpose:        req.Purpose,
+		Endpoint:       req.Endpoint,
+		Note:           req.Note,
+		IdempotencyKey: idempotencyKey,
+		CreatedBy:      userID,
+	}
 
 	// Create lines
 	lines := make([]model.StockTransactionLine, 0, len(req.Lines))

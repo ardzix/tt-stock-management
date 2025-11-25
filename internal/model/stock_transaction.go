@@ -22,6 +22,8 @@ type StockTransaction struct {
 	TrxDate        time.Time      `gorm:"type:date;not null;index:idx_stock_trx_date" json:"trx_date"`
 	ReferenceNo    string         `gorm:"type:varchar(100)" json:"reference_no"`
 	ReferenceType  string         `gorm:"type:varchar(50)" json:"reference_type"`
+	Purpose        string         `gorm:"type:varchar(50)" json:"purpose"` // Sparepart, Transfer, Consumption, Other
+	Endpoint       string         `gorm:"type:text" json:"endpoint"`       // Free text
 	Note           string         `gorm:"type:text" json:"note"`
 	IdempotencyKey string         `gorm:"type:varchar(100);index" json:"idempotency_key,omitempty"`
 	CreatedBy      uuid.UUID      `gorm:"type:uuid;not null" json:"created_by"`

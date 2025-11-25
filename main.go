@@ -25,6 +25,9 @@ import (
 // @name Authorization
 // @description Type "Bearer" followed by a space and JWT token.
 
+// @tag.name Superadmin
+// @tag.description Superadmin endpoints for managing users, companies, and user-company assignments
+
 func main() {
 	config.InitEnv()
 	cmd.Execute()

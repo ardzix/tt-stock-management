@@ -71,7 +71,11 @@ func (service *CompanyService) Store(request *CreateCompanyRequest) (*CompanyRes
 	}
 
 	company = &model.Company{
-		Name: request.Name,
+		Name:    request.Name,
+		PICName: request.PICName,
+		Address: request.Address,
+		Email:   request.Email,
+		Logo:    request.Logo,
 	}
 
 	tx, err := helper.BeginTx(config.GetDBConnection())
@@ -126,7 +130,11 @@ func (service *CompanyService) Update(companyID uuid.UUID, request *UpdateCompan
 	}
 
 	company = &model.Company{
-		Name: request.Name,
+		Name:    request.Name,
+		PICName: request.PICName,
+		Address: request.Address,
+		Email:   request.Email,
+		Logo:    request.Logo,
 	}
 
 	if err := service.repository.Update(companyID, company); err != nil {

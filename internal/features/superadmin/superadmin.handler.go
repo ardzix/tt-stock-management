@@ -1,0 +1,400 @@
+package superadmin
+
+import (
+	"StockManagementServer/pkg/helper"
+
+	"github.com/go-playground/validator/v10"
+	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
+)
+
+type SuperadminHandler struct {
+	service  SuperadminService
+	validate *validator.Validate
+}
+
+func NewSuperadminHandler(service SuperadminService) *SuperadminHandler {
+	return &SuperadminHandler{
+		service:  service,
+		validate: validator.New(),
+	}
+}
+
+// User management handlers
+
+// ListUsers godoc
+// @Summary List all users (Superadmin only)
+// @Description Get a paginated list of all users in the system
+// @Tags Superadmin
+// @Produce json
+// @Security BearerAuth
+// @Param search query string false "Search by email, first name, or last name"
+// @Param page query int false "Page number" default(1)
+// @Param limit query int false "Items per page" default(10)
+// @Success 200 {object} helper.Response{data=ListUsersResponse}
+// @Failure 401 {object} helper.Response
+// @Failure 403 {object} helper.Response
+// @Failure 500 {object} helper.Response
+// @Router /api/v1/superadmin/users [get]
+func (h *SuperadminHandler) ListUsers(c *fiber.Ctx) error {
+	var req ListUsersRequest
+	if err := c.QueryParser(&req); err != nil {
+		return helper.SendBadRequest(c, "Invalid query parameters")
+	}
+
+	result, err := h.service.ListUsers(c.Context(), &req)
+	if err != nil {
+		return helper.SendInternalServerError(c, err.Error())
+	}
+
+	return helper.SendSuccess(c, fiber.StatusOK, "Users retrieved successfully", result)
+}
+
+// GetUser godoc
+// @Summary Get user by ID (Superadmin only)
+// @Description Get detailed information about a specific user
+// @Tags Superadmin
+// @Produce json
+// @Security BearerAuth
+// @Param id path string true "User ID"
+// @Success 200 {object} helper.Response{data=UserDetailResponse}
+// @Failure 404 {object} helper.Response
+// @Failure 500 {object} helper.Response
+// @Router /api/v1/superadmin/users/{id} [get]
+func (h *SuperadminHandler) GetUser(c *fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return helper.SendBadRequest(c, "Invalid user ID")
+	}
+
+	result, err := h.service.GetUser(c.Context(), id)
+	if err != nil {
+		return helper.SendNotFound(c, err.Error())
+	}
+
+	return helper.SendSuccess(c, fiber.StatusOK, "User retrieved successfully", result)
+}
+
+// CreateUser godoc
+// @Summary Create a new user (Superadmin only)
+// @Description Create a new user in the system
+// @Tags Superadmin
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param request body CreateUserRequest true "User data"
+// @Success 201 {object} helper.Response{data=UserDetailResponse}
+// @Failure 400 {object} helper.Response
+// @Failure 500 {object} helper.Response
+// @Router /api/v1/superadmin/users [post]
+func (h *SuperadminHandler) CreateUser(c *fiber.Ctx) error {
+	var req CreateUserRequest
+	if err := c.BodyParser(&req); err != nil {
+		return helper.SendBadRequest(c, "Invalid request body")
+	}
+
+	if err := h.validate.Struct(req); err != nil {
+		return helper.SendBadRequest(c, err.Error())
+	}
+
+	result, err := h.service.CreateUser(c.Context(), &req)
+	if err != nil {
+		return helper.SendInternalServerError(c, err.Error())
+	}
+
+	return helper.SendSuccess(c, fiber.StatusCreated, "User created successfully", result)
+}
+
+// UpdateUser godoc
+// @Summary Update a user (Superadmin only)
+// @Description Update an existing user
+// @Tags Superadmin
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param id path string true "User ID"
+// @Param request body UpdateUserRequest true "Updated user data"
+// @Success 200 {object} helper.Response{data=UserDetailResponse}
+// @Failure 400 {object} helper.Response
+// @Failure 404 {object} helper.Response
+// @Failure 500 {object} helper.Response
+// @Router /api/v1/superadmin/users/{id} [put]
+func (h *SuperadminHandler) UpdateUser(c *fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return helper.SendBadRequest(c, "Invalid user ID")
+	}
+
+	var req UpdateUserRequest
+	if err := c.BodyParser(&req); err != nil {
+		return helper.SendBadRequest(c, "Invalid request body")
+	}
+
+	if err := h.validate.Struct(req); err != nil {
+		return helper.SendBadRequest(c, err.Error())
+	}
+
+	result, err := h.service.UpdateUser(c.Context(), id, &req)
+	if err != nil {
+		return helper.SendInternalServerError(c, err.Error())
+	}
+
+	return helper.SendSuccess(c, fiber.StatusOK, "User updated successfully", result)
+}
+
+// DeleteUser godoc
+// @Summary Delete a user (Superadmin only)
+// @Description Delete a user from the system
+// @Tags Superadmin
+// @Produce json
+// @Security BearerAuth
+// @Param id path string true "User ID"
+// @Success 200 {object} helper.Response
+// @Failure 404 {object} helper.Response
+// @Failure 500 {object} helper.Response
+// @Router /api/v1/superadmin/users/{id} [delete]
+func (h *SuperadminHandler) DeleteUser(c *fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return helper.SendBadRequest(c, "Invalid user ID")
+	}
+
+	if err := h.service.DeleteUser(c.Context(), id); err != nil {
+		return helper.SendInternalServerError(c, err.Error())
+	}
+
+	return helper.SendSuccess(c, fiber.StatusOK, "User deleted successfully", nil)
+}
+
+// Company management handlers
+
+// ListCompanies godoc
+// @Summary List all companies (Superadmin only)
+// @Description Get a paginated list of all companies in the system
+// @Tags Superadmin
+// @Produce json
+// @Security BearerAuth
+// @Param search query string false "Search by company name"
+// @Param page query int false "Page number" default(1)
+// @Param limit query int false "Items per page" default(10)
+// @Success 200 {object} helper.Response{data=ListCompaniesResponse}
+// @Failure 401 {object} helper.Response
+// @Failure 403 {object} helper.Response
+// @Failure 500 {object} helper.Response
+// @Router /api/v1/superadmin/companies [get]
+func (h *SuperadminHandler) ListCompanies(c *fiber.Ctx) error {
+	var req ListCompaniesRequest
+	if err := c.QueryParser(&req); err != nil {
+		return helper.SendBadRequest(c, "Invalid query parameters")
+	}
+
+	result, err := h.service.ListCompanies(c.Context(), &req)
+	if err != nil {
+		return helper.SendInternalServerError(c, err.Error())
+	}
+
+	return helper.SendSuccess(c, fiber.StatusOK, "Companies retrieved successfully", result)
+}
+
+// GetCompany godoc
+// @Summary Get company by ID (Superadmin only)
+// @Description Get detailed information about a specific company
+// @Tags Superadmin
+// @Produce json
+// @Security BearerAuth
+// @Param id path string true "Company ID"
+// @Success 200 {object} helper.Response{data=CompanyDetailResponse}
+// @Failure 404 {object} helper.Response
+// @Failure 500 {object} helper.Response
+// @Router /api/v1/superadmin/companies/{id} [get]
+func (h *SuperadminHandler) GetCompany(c *fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return helper.SendBadRequest(c, "Invalid company ID")
+	}
+
+	result, err := h.service.GetCompany(c.Context(), id)
+	if err != nil {
+		return helper.SendNotFound(c, err.Error())
+	}
+
+	return helper.SendSuccess(c, fiber.StatusOK, "Company retrieved successfully", result)
+}
+
+// CreateCompany godoc
+// @Summary Create a new company (Superadmin only)
+// @Description Create a new company in the system
+// @Tags Superadmin
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param request body CreateCompanyRequest true "Company data"
+// @Success 201 {object} helper.Response{data=CompanyDetailResponse}
+// @Failure 400 {object} helper.Response
+// @Failure 500 {object} helper.Response
+// @Router /api/v1/superadmin/companies [post]
+func (h *SuperadminHandler) CreateCompany(c *fiber.Ctx) error {
+	var req CreateCompanyRequest
+	if err := c.BodyParser(&req); err != nil {
+		return helper.SendBadRequest(c, "Invalid request body")
+	}
+
+	if err := h.validate.Struct(req); err != nil {
+		return helper.SendBadRequest(c, err.Error())
+	}
+
+	result, err := h.service.CreateCompany(c.Context(), &req)
+	if err != nil {
+		return helper.SendInternalServerError(c, err.Error())
+	}
+
+	return helper.SendSuccess(c, fiber.StatusCreated, "Company created successfully", result)
+}
+
+// UpdateCompany godoc
+// @Summary Update a company (Superadmin only)
+// @Description Update an existing company
+// @Tags Superadmin
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param id path string true "Company ID"
+// @Param request body UpdateCompanyRequest true "Updated company data"
+// @Success 200 {object} helper.Response{data=CompanyDetailResponse}
+// @Failure 400 {object} helper.Response
+// @Failure 404 {object} helper.Response
+// @Failure 500 {object} helper.Response
+// @Router /api/v1/superadmin/companies/{id} [put]
+func (h *SuperadminHandler) UpdateCompany(c *fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return helper.SendBadRequest(c, "Invalid company ID")
+	}
+
+	var req UpdateCompanyRequest
+	if err := c.BodyParser(&req); err != nil {
+		return helper.SendBadRequest(c, "Invalid request body")
+	}
+
+	if err := h.validate.Struct(req); err != nil {
+		return helper.SendBadRequest(c, err.Error())
+	}
+
+	result, err := h.service.UpdateCompany(c.Context(), id, &req)
+	if err != nil {
+		return helper.SendInternalServerError(c, err.Error())
+	}
+
+	return helper.SendSuccess(c, fiber.StatusOK, "Company updated successfully", result)
+}
+
+// DeleteCompany godoc
+// @Summary Delete a company (Superadmin only)
+// @Description Delete a company from the system
+// @Tags Superadmin
+// @Produce json
+// @Security BearerAuth
+// @Param id path string true "Company ID"
+// @Success 200 {object} helper.Response
+// @Failure 404 {object} helper.Response
+// @Failure 500 {object} helper.Response
+// @Router /api/v1/superadmin/companies/{id} [delete]
+func (h *SuperadminHandler) DeleteCompany(c *fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return helper.SendBadRequest(c, "Invalid company ID")
+	}
+
+	if err := h.service.DeleteCompany(c.Context(), id); err != nil {
+		return helper.SendInternalServerError(c, err.Error())
+	}
+
+	return helper.SendSuccess(c, fiber.StatusOK, "Company deleted successfully", nil)
+}
+
+// User-Company assignment handlers
+
+// AssignUserToCompany godoc
+// @Summary Assign user to company (Superadmin only)
+// @Description Assign a user to a company with a specific role
+// @Tags Superadmin
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param request body AssignUserRequest true "Assignment data"
+// @Success 200 {object} helper.Response
+// @Failure 400 {object} helper.Response
+// @Failure 500 {object} helper.Response
+// @Router /api/v1/superadmin/assign-user [post]
+func (h *SuperadminHandler) AssignUserToCompany(c *fiber.Ctx) error {
+	var req AssignUserRequest
+	if err := c.BodyParser(&req); err != nil {
+		return helper.SendBadRequest(c, "Invalid request body")
+	}
+
+	if err := h.validate.Struct(req); err != nil {
+		return helper.SendBadRequest(c, err.Error())
+	}
+
+	if err := h.service.AssignUserToCompany(c.Context(), &req); err != nil {
+		return helper.SendInternalServerError(c, err.Error())
+	}
+
+	return helper.SendSuccess(c, fiber.StatusOK, "User assigned to company successfully", nil)
+}
+
+// RemoveUserFromCompany godoc
+// @Summary Remove user from company (Superadmin only)
+// @Description Remove a user's access from a company
+// @Tags Superadmin
+// @Produce json
+// @Security BearerAuth
+// @Param user_id path string true "User ID"
+// @Param company_id path string true "Company ID"
+// @Success 200 {object} helper.Response
+// @Failure 400 {object} helper.Response
+// @Failure 500 {object} helper.Response
+// @Router /api/v1/superadmin/users/{user_id}/companies/{company_id} [delete]
+func (h *SuperadminHandler) RemoveUserFromCompany(c *fiber.Ctx) error {
+	userID, err := uuid.Parse(c.Params("user_id"))
+	if err != nil {
+		return helper.SendBadRequest(c, "Invalid user ID")
+	}
+
+	companyID, err := uuid.Parse(c.Params("company_id"))
+	if err != nil {
+		return helper.SendBadRequest(c, "Invalid company ID")
+	}
+
+	if err := h.service.RemoveUserFromCompany(c.Context(), userID, companyID); err != nil {
+		return helper.SendInternalServerError(c, err.Error())
+	}
+
+	return helper.SendSuccess(c, fiber.StatusOK, "User removed from company successfully", nil)
+}
+
+// GetUserCompanies godoc
+// @Summary Get user's companies (Superadmin only)
+// @Description Get all companies that a user has access to
+// @Tags Superadmin
+// @Produce json
+// @Security BearerAuth
+// @Param user_id path string true "User ID"
+// @Success 200 {object} helper.Response{data=UserCompaniesResponse}
+// @Failure 400 {object} helper.Response
+// @Failure 500 {object} helper.Response
+// @Router /api/v1/superadmin/users/{user_id}/companies [get]
+func (h *SuperadminHandler) GetUserCompanies(c *fiber.Ctx) error {
+	userID, err := uuid.Parse(c.Params("user_id"))
+	if err != nil {
+		return helper.SendBadRequest(c, "Invalid user ID")
+	}
+
+	result, err := h.service.GetUserCompanies(c.Context(), userID)
+	if err != nil {
+		return helper.SendInternalServerError(c, err.Error())
+	}
+
+	return helper.SendSuccess(c, fiber.StatusOK, "User companies retrieved successfully", result)
+}
+

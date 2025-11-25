@@ -4,7 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"mime/multipart"
+	"regexp"
 	"strings"
+	"unicode"
 
 	"github.com/go-playground/validator/v10"
 )
@@ -82,4 +84,85 @@ func FormatValidationError(err error) string {
 		return strings.Join(messages, ", ")
 	}
 	return err.Error()
+}
+
+// ValidateStrongPassword validates password strength
+// Requirements:
+// - Minimum 8 characters
+// - At least one uppercase letter
+// - At least one lowercase letter
+// - At least one number
+// - At least one special character
+func ValidateStrongPassword(password string) error {
+	if len(password) < 8 {
+		return errors.New("password must be at least 8 characters long")
+	}
+
+	hasUpper := false
+	hasLower := false
+	hasNumber := false
+	hasSpecial := false
+
+	for _, char := range password {
+		switch {
+		case unicode.IsUpper(char):
+			hasUpper = true
+		case unicode.IsLower(char):
+			hasLower = true
+		case unicode.IsNumber(char):
+			hasNumber = true
+		case unicode.IsPunct(char) || unicode.IsSymbol(char):
+			hasSpecial = true
+		}
+	}
+
+	if !hasUpper {
+		return errors.New("password must contain at least one uppercase letter")
+	}
+	if !hasLower {
+		return errors.New("password must contain at least one lowercase letter")
+	}
+	if !hasNumber {
+		return errors.New("password must contain at least one number")
+	}
+	if !hasSpecial {
+		return errors.New("password must contain at least one special character")
+	}
+
+	// Check for common weak passwords
+	weakPasswords := []string{
+		"password", "password123", "12345678", "qwerty", "abc123",
+		"password1", "123456789", "P@ssw0rd", "Admin123", "Welcome123",
+	}
+	lowerPassword := strings.ToLower(password)
+	for _, weak := range weakPasswords {
+		if lowerPassword == strings.ToLower(weak) {
+			return errors.New("password is too common, please choose a stronger password")
+		}
+	}
+
+	// Check for sequential characters (e.g., "12345", "abcde")
+	if hasSequentialChars(password) {
+		return errors.New("password contains sequential characters, please choose a stronger password")
+	}
+
+	return nil
+}
+
+// hasSequentialChars checks if password contains sequential characters
+func hasSequentialChars(password string) bool {
+	// Check for numeric sequences
+	numSeqPattern := regexp.MustCompile(`(012|123|234|345|456|567|678|789|987|876|765|654|543|432|321|210)`)
+	if numSeqPattern.MatchString(password) {
+		return true
+	}
+
+	// Check for alphabetic sequences (case-insensitive)
+	lowerPassword := strings.ToLower(password)
+	alphaSeqPattern := regexp.MustCompile(`(abc|bcd|cde|def|efg|fgh|ghi|hij|ijk|jkl|klm|lmn|mno|nop|opq|pqr|qrs|rst|stu|tuv|uvw|vwx|wxy|xyz|zyx|yxw|xwv|wvu|vut|uts|tsr|srq|rqp|qpo|pon|onm|nml|mlk|lkj|kji|jih|ihg|hgf|gfe|fed|edc|dcb|cba)`)
+	if alphaSeqPattern.MatchString(lowerPassword) {
+		return true
+	}
+
+	return false
 }

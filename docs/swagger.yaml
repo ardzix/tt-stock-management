@@ -113,14 +113,32 @@ definitions:
     type: object
   company.CreateCompanyRequest:
     properties:
+      address:
+        type: string
+      email:
+        type: string
+      logo:
+        description: URL or base64 encoded image
+        type: string
       name:
+        type: string
+      pic_name:
         type: string
     required:
     - name
     type: object
   company.UpdateCompanyRequest:
     properties:
+      address:
+        type: string
+      email:
+        type: string
+      logo:
+        description: URL or base64 encoded image
+        type: string
       name:
+        type: string
+      pic_name:
         type: string
     required:
     - name
@@ -234,6 +252,12 @@ definitions:
     properties:
       address:
         type: string
+      capacity:
+        minimum: 0
+        type: number
+      city:
+        maxLength: 100
+        type: string
       code:
         maxLength: 50
         type: string
@@ -247,6 +271,10 @@ definitions:
   facility.FacilityResponse:
     properties:
       address:
+        type: string
+      capacity:
+        type: number
+      city:
         type: string
       code:
         type: string
@@ -284,6 +312,12 @@ definitions:
     properties:
       address:
         type: string
+      capacity:
+        minimum: 0
+        type: number
+      city:
+        maxLength: 100
+        type: string
       name:
         maxLength: 255
         type: string
@@ -298,6 +332,11 @@ definitions:
     type: object
   facility_sku.AssignSKURequest:
     properties:
+      description:
+        type: string
+      high_stock_threshold:
+        minimum: 0
+        type: number
       low_stock_threshold:
         minimum: 0
         type: number
@@ -310,8 +349,12 @@ definitions:
     properties:
       created_at:
         type: string
+      description:
+        type: string
       facility_id:
         type: string
+      high_stock_threshold:
+        type: number
       id:
         type: string
       low_stock_threshold:
@@ -329,6 +372,11 @@ definitions:
     type: object
   facility_sku.UpdateThresholdRequest:
     properties:
+      description:
+        type: string
+      high_stock_threshold:
+        minimum: 0
+        type: number
       low_stock_threshold:
         minimum: 0
         type: number
@@ -350,6 +398,21 @@ definitions:
         type: string
       success:
         type: boolean
+    type: object
+  importdata.ImportResult:
+    properties:
+      errors:
+        items:
+          type: string
+        type: array
+      failed_rows:
+        type: integer
+      success_detail:
+        type: string
+      success_rows:
+        type: integer
+      total_rows:
+        type: integer
     type: object
   permission.Permission:
     properties:
@@ -443,12 +506,21 @@ definitions:
     type: object
   stock.CreateStockTransactionRequest:
     properties:
+      endpoint:
+        type: string
       lines:
         items:
           $ref: '#/definitions/stock.StockLineRequest'
         minItems: 1
         type: array
       note:
+        type: string
+      purpose:
+        enum:
+        - Sparepart
+        - Transfer
+        - Consumption
+        - Other
         type: string
       reference_no:
         type: string
@@ -562,6 +634,8 @@ definitions:
         type: string
       created_by:
         type: string
+      endpoint:
+        type: string
       id:
         type: string
       lines:
@@ -569,6 +643,8 @@ definitions:
           $ref: '#/definitions/stock.StockLineResponse'
         type: array
       note:
+        type: string
+      purpose:
         type: string
       reference_no:
         type: string
@@ -579,6 +655,206 @@ definitions:
       trx_no:
         type: string
       trx_type:
+        type: string
+    type: object
+  superadmin.AssignUserRequest:
+    properties:
+      company_id:
+        type: string
+      is_default:
+        type: boolean
+      role_id:
+        type: string
+      user_id:
+        type: string
+    required:
+    - company_id
+    - role_id
+    - user_id
+    type: object
+  superadmin.CompanyDetailResponse:
+    properties:
+      address:
+        type: string
+      created_at:
+        type: string
+      email:
+        type: string
+      id:
+        type: string
+      logo:
+        type: string
+      name:
+        type: string
+      pic_name:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  superadmin.CompanySummaryResponse:
+    properties:
+      created_at:
+        type: string
+      email:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+    type: object
+  superadmin.CreateCompanyRequest:
+    properties:
+      address:
+        type: string
+      email:
+        type: string
+      logo:
+        type: string
+      name:
+        type: string
+      pic_name:
+        type: string
+    required:
+    - name
+    type: object
+  superadmin.CreateUserRequest:
+    properties:
+      email:
+        type: string
+      first_name:
+        type: string
+      is_superadmin:
+        type: boolean
+      last_name:
+        type: string
+      password:
+        minLength: 8
+        type: string
+    required:
+    - email
+    - first_name
+    - last_name
+    - password
+    type: object
+  superadmin.ListCompaniesResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/superadmin.CompanySummaryResponse'
+        type: array
+      limit:
+        type: integer
+      page:
+        type: integer
+      total:
+        type: integer
+      total_pages:
+        type: integer
+    type: object
+  superadmin.ListUsersResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/superadmin.UserSummaryResponse'
+        type: array
+      limit:
+        type: integer
+      page:
+        type: integer
+      total:
+        type: integer
+      total_pages:
+        type: integer
+    type: object
+  superadmin.UpdateCompanyRequest:
+    properties:
+      address:
+        type: string
+      email:
+        type: string
+      logo:
+        type: string
+      name:
+        type: string
+      pic_name:
+        type: string
+    required:
+    - name
+    type: object
+  superadmin.UpdateUserRequest:
+    properties:
+      email:
+        type: string
+      first_name:
+        type: string
+      is_superadmin:
+        type: boolean
+      last_name:
+        type: string
+      password:
+        description: 'Optional: only update if provided'
+        type: string
+    required:
+    - email
+    - first_name
+    - last_name
+    type: object
+  superadmin.UserCompaniesResponse:
+    properties:
+      companies:
+        items:
+          $ref: '#/definitions/superadmin.UserCompanyAssignment'
+        type: array
+      user_id:
+        type: string
+    type: object
+  superadmin.UserCompanyAssignment:
+    properties:
+      company_id:
+        type: string
+      company_name:
+        type: string
+      is_default:
+        type: boolean
+      role_id:
+        type: string
+      role_name:
+        type: string
+    type: object
+  superadmin.UserDetailResponse:
+    properties:
+      companies:
+        items:
+          $ref: '#/definitions/superadmin.UserCompanyAssignment'
+        type: array
+      created_at:
+        type: string
+      email:
+        type: string
+      first_name:
+        type: string
+      id:
+        type: string
+      is_superadmin:
+        type: boolean
+      last_name:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  superadmin.UserSummaryResponse:
+    properties:
+      created_at:
+        type: string
+      email:
+        type: string
+      first_name:
+        type: string
+      id:
+        type: string
+      is_superadmin:
+        type: boolean
+      last_name:
         type: string
     type: object
   user_company.CompanyItem:
@@ -607,6 +883,104 @@ definitions:
         items:
           $ref: '#/definitions/user_company.CompanyItem'
         type: array
+    type: object
+  vehicle.CreateVehicleRequest:
+    properties:
+      capacity:
+        minimum: 0
+        type: number
+      facility_id:
+        type: string
+      license_plate:
+        maxLength: 50
+        type: string
+      type:
+        enum:
+        - Truck
+        - Van
+        - Pickup
+        type: string
+      vehicle_id:
+        maxLength: 100
+        type: string
+    required:
+    - facility_id
+    - license_plate
+    - type
+    - vehicle_id
+    type: object
+  vehicle.ListVehicleResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/vehicle.VehicleResponse'
+        type: array
+      limit:
+        type: integer
+      page:
+        type: integer
+      total:
+        type: integer
+      total_pages:
+        type: integer
+    type: object
+  vehicle.UpdateVehicleRequest:
+    properties:
+      capacity:
+        minimum: 0
+        type: number
+      facility_id:
+        type: string
+      license_plate:
+        maxLength: 50
+        type: string
+      status:
+        enum:
+        - active
+        - inactive
+        type: string
+      type:
+        enum:
+        - Truck
+        - Van
+        - Pickup
+        type: string
+      vehicle_id:
+        maxLength: 100
+        type: string
+    required:
+    - facility_id
+    - license_plate
+    - status
+    - type
+    - vehicle_id
+    type: object
+  vehicle.VehicleResponse:
+    properties:
+      capacity:
+        type: number
+      company_id:
+        type: string
+      created_at:
+        type: string
+      deleted_at:
+        type: string
+      facility_id:
+        type: string
+      facility_name:
+        type: string
+      id:
+        type: string
+      license_plate:
+        type: string
+      status:
+        type: string
+      type:
+        type: string
+      updated_at:
+        type: string
+      vehicle_id:
+        type: string
     type: object
 host: localhost:4000
 info:
@@ -1329,6 +1703,38 @@ paths:
       summary: Update SKU threshold in facility
       tags:
       - Facility SKU
+  /api/v1/facilities/{facility_id}/vehicles:
+    get:
+      description: Get all vehicles registered to a specific facility
+      parameters:
+      - description: Facility ID
+        in: path
+        name: facility_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/vehicle.VehicleResponse'
+                  type: array
+              type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: List vehicles by facility
+      tags:
+      - Vehicle
   /api/v1/facilities/{id}:
     delete:
       description: Delete a facility (only if no stock exists)
@@ -1440,6 +1846,78 @@ paths:
       summary: Update a facility
       tags:
       - Facility
+  /api/v1/import/sku-facility-sku:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Import SKU and their facility assignments from a single CSV file
+      parameters:
+      - description: CSV file
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/importdata.ImportResult'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Import SKU and Facility SKU from CSV
+      tags:
+      - Import
+  /api/v1/import/stock-adjustment:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Import stock adjustments from CSV file
+      parameters:
+      - description: CSV file
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/importdata.ImportResult'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Import Stock Adjustment from CSV
+      tags:
+      - Import
   /api/v1/roles:
     get:
       description: Get a paginated list of roles. This endpoint is public and does
@@ -1979,6 +2457,684 @@ paths:
       summary: Get transaction by ID
       tags:
       - Stock Transaction
+  /api/v1/superadmin/assign-user:
+    post:
+      consumes:
+      - application/json
+      description: Assign a user to a company with a specific role
+      parameters:
+      - description: Assignment data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/superadmin.AssignUserRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Assign user to company (Superadmin only)
+      tags:
+      - Superadmin
+  /api/v1/superadmin/companies:
+    get:
+      description: Get a paginated list of all companies in the system
+      parameters:
+      - description: Search by company name
+        in: query
+        name: search
+        type: string
+      - default: 1
+        description: Page number
+        in: query
+        name: page
+        type: integer
+      - default: 10
+        description: Items per page
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/superadmin.ListCompaniesResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: List all companies (Superadmin only)
+      tags:
+      - Superadmin
+    post:
+      consumes:
+      - application/json
+      description: Create a new company in the system
+      parameters:
+      - description: Company data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/superadmin.CreateCompanyRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/superadmin.CompanyDetailResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Create a new company (Superadmin only)
+      tags:
+      - Superadmin
+  /api/v1/superadmin/companies/{id}:
+    delete:
+      description: Delete a company from the system
+      parameters:
+      - description: Company ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Delete a company (Superadmin only)
+      tags:
+      - Superadmin
+    get:
+      description: Get detailed information about a specific company
+      parameters:
+      - description: Company ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/superadmin.CompanyDetailResponse'
+              type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Get company by ID (Superadmin only)
+      tags:
+      - Superadmin
+    put:
+      consumes:
+      - application/json
+      description: Update an existing company
+      parameters:
+      - description: Company ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Updated company data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/superadmin.UpdateCompanyRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/superadmin.CompanyDetailResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Update a company (Superadmin only)
+      tags:
+      - Superadmin
+  /api/v1/superadmin/users:
+    get:
+      description: Get a paginated list of all users in the system
+      parameters:
+      - description: Search by email, first name, or last name
+        in: query
+        name: search
+        type: string
+      - default: 1
+        description: Page number
+        in: query
+        name: page
+        type: integer
+      - default: 10
+        description: Items per page
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/superadmin.ListUsersResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: List all users (Superadmin only)
+      tags:
+      - Superadmin
+    post:
+      consumes:
+      - application/json
+      description: Create a new user in the system
+      parameters:
+      - description: User data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/superadmin.CreateUserRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/superadmin.UserDetailResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Create a new user (Superadmin only)
+      tags:
+      - Superadmin
+  /api/v1/superadmin/users/{id}:
+    delete:
+      description: Delete a user from the system
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Delete a user (Superadmin only)
+      tags:
+      - Superadmin
+    get:
+      description: Get detailed information about a specific user
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/superadmin.UserDetailResponse'
+              type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Get user by ID (Superadmin only)
+      tags:
+      - Superadmin
+    put:
+      consumes:
+      - application/json
+      description: Update an existing user
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Updated user data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/superadmin.UpdateUserRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/superadmin.UserDetailResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Update a user (Superadmin only)
+      tags:
+      - Superadmin
+  /api/v1/superadmin/users/{user_id}/companies:
+    get:
+      description: Get all companies that a user has access to
+      parameters:
+      - description: User ID
+        in: path
+        name: user_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/superadmin.UserCompaniesResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Get user's companies (Superadmin only)
+      tags:
+      - Superadmin
+  /api/v1/superadmin/users/{user_id}/companies/{company_id}:
+    delete:
+      description: Remove a user's access from a company
+      parameters:
+      - description: User ID
+        in: path
+        name: user_id
+        required: true
+        type: string
+      - description: Company ID
+        in: path
+        name: company_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Remove user from company (Superadmin only)
+      tags:
+      - Superadmin
+  /api/v1/vehicles:
+    get:
+      description: Get a paginated list of vehicles
+      parameters:
+      - description: Filter by facility
+        in: query
+        name: facility_id
+        type: string
+      - description: Filter by type (Truck/Van/Pickup)
+        in: query
+        name: type
+        type: string
+      - description: Filter by status
+        in: query
+        name: status
+        type: string
+      - description: Search by vehicle_id or license_plate
+        in: query
+        name: search
+        type: string
+      - default: 1
+        description: Page number
+        in: query
+        name: page
+        type: integer
+      - default: 10
+        description: Items per page
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vehicle.ListVehicleResponse'
+              type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: List all vehicles
+      tags:
+      - Vehicle
+    post:
+      consumes:
+      - application/json
+      description: Register a new vehicle to a facility
+      parameters:
+      - description: Vehicle data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/vehicle.CreateVehicleRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vehicle.VehicleResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Create a new vehicle
+      tags:
+      - Vehicle
+  /api/v1/vehicles/{id}:
+    delete:
+      description: Delete a vehicle by ID
+      parameters:
+      - description: Vehicle ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Delete a vehicle
+      tags:
+      - Vehicle
+    get:
+      description: Get details of a specific vehicle
+      parameters:
+      - description: Vehicle ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vehicle.VehicleResponse'
+              type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Get vehicle by ID
+      tags:
+      - Vehicle
+    put:
+      consumes:
+      - application/json
+      description: Update an existing vehicle
+      parameters:
+      - description: Vehicle ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Updated vehicle data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/vehicle.UpdateVehicleRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vehicle.VehicleResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Update a vehicle
+      tags:
+      - Vehicle
   /v1/invitations:
     get:
       consumes:
@@ -2243,3 +3399,7 @@ securityDefinitions:
     name: Authorization
     type: apiKey
 swagger: "2.0"
+tags:
+- description: Superadmin endpoints for managing users, companies, and user-company
+    assignments
+  name: Superadmin

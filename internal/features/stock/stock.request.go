@@ -17,6 +17,8 @@ type CreateStockTransactionRequest struct {
 	TrxDate       JSONDate           `json:"trx_date" validate:"required"`
 	ReferenceNo   string             `json:"reference_no"`
 	ReferenceType string             `json:"reference_type"`
+	Purpose       string             `json:"purpose" validate:"omitempty,oneof=Sparepart Transfer Consumption Other"`
+	Endpoint      string             `json:"endpoint"`
 	Note          string             `json:"note"`
 	Lines         []StockLineRequest `json:"lines" validate:"required,min=1,dive"`
 }

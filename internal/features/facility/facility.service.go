@@ -30,6 +30,8 @@ func (s *facilityService) Create(ctx context.Context, companyID uuid.UUID, req *
 		Code:      req.Code,
 		Name:      req.Name,
 		Address:   req.Address,
+		City:      req.City,
+		Capacity:  req.Capacity,
 		Status:    "active",
 	}
 
@@ -98,6 +100,8 @@ func (s *facilityService) Update(ctx context.Context, id uuid.UUID, companyID uu
 
 	facility.Name = req.Name
 	facility.Address = req.Address
+	facility.City = req.City
+	facility.Capacity = req.Capacity
 	facility.Status = req.Status
 
 	if err := s.repo.Update(ctx, facility); err != nil {

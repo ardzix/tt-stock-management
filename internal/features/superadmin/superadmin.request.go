@@ -1,0 +1,56 @@
+package superadmin
+
+// User management requests
+type ListUsersRequest struct {
+	Search string `query:"search"` // Search by email, first name, or last name
+	Page   int    `query:"page"`
+	Limit  int    `query:"limit"`
+}
+
+type CreateUserRequest struct {
+	Email        string `json:"email" validate:"required,email"`
+	Password     string `json:"password" validate:"required,min=8"`
+	FirstName    string `json:"first_name" validate:"required"`
+	LastName     string `json:"last_name" validate:"required"`
+	IsSuperadmin bool   `json:"is_superadmin"`
+}
+
+type UpdateUserRequest struct {
+	Email        string `json:"email" validate:"required,email"`
+	FirstName    string `json:"first_name" validate:"required"`
+	LastName     string `json:"last_name" validate:"required"`
+	IsSuperadmin bool   `json:"is_superadmin"`
+	Password     string `json:"password"` // Optional: only update if provided
+}
+
+// Company management requests
+type ListCompaniesRequest struct {
+	Search string `query:"search"` // Search by company name
+	Page   int    `query:"page"`
+	Limit  int    `query:"limit"`
+}
+
+type CreateCompanyRequest struct {
+	Name    string `json:"name" validate:"required"`
+	PICName string `json:"pic_name"`
+	Address string `json:"address"`
+	Email   string `json:"email" validate:"omitempty,email"`
+	Logo    string `json:"logo"`
+}
+
+type UpdateCompanyRequest struct {
+	Name    string `json:"name" validate:"required"`
+	PICName string `json:"pic_name"`
+	Address string `json:"address"`
+	Email   string `json:"email" validate:"omitempty,email"`
+	Logo    string `json:"logo"`
+}
+
+// User-Company assignment requests
+type AssignUserRequest struct {
+	UserID    string `json:"user_id" validate:"required,uuid"`
+	CompanyID string `json:"company_id" validate:"required,uuid"`
+	RoleID    string `json:"role_id" validate:"required,uuid"`
+	IsDefault bool   `json:"is_default"`
+}
+

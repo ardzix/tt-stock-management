@@ -1,15 +1,19 @@
 package facility
 
 type CreateFacilityRequest struct {
-	Code    string `json:"code" validate:"required,max=50"`
-	Name    string `json:"name" validate:"required,max=255"`
-	Address string `json:"address"`
+	Code     string  `json:"code" validate:"required,max=50"`
+	Name     string  `json:"name" validate:"required,max=255"`
+	Address  string  `json:"address"`
+	City     string  `json:"city" validate:"max=100"`
+	Capacity float64 `json:"capacity" validate:"gte=0"`
 }
 
 type UpdateFacilityRequest struct {
-	Name    string `json:"name" validate:"required,max=255"`
-	Address string `json:"address"`
-	Status  string `json:"status" validate:"required,oneof=active inactive"`
+	Name     string  `json:"name" validate:"required,max=255"`
+	Address  string  `json:"address"`
+	City     string  `json:"city" validate:"max=100"`
+	Capacity float64 `json:"capacity" validate:"gte=0"`
+	Status   string  `json:"status" validate:"required,oneof=active inactive"`
 }
 
 type ListFacilityRequest struct {
