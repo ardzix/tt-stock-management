@@ -2399,7 +2399,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Create a new stock transaction (IN/OUT/ADJUST)",
+                "description": "Create a new stock transaction (IN/OUT/ADJUST). Purpose can be: Sparepart, Transfer, Consumption, Other. Vehicle ID is optional.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4973,6 +4973,10 @@ const docTemplate = `{
                         "ADJUST_IN",
                         "ADJUST_OUT"
                     ]
+                },
+                "vehicle_id": {
+                    "description": "Optional vehicle UUID",
+                    "type": "string"
                 }
             }
         },
@@ -5165,6 +5169,37 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "trx_type": {
+                    "type": "string"
+                },
+                "vehicle_id": {
+                    "type": "string"
+                },
+                "vehicle_info": {
+                    "description": "Vehicle details if vehicle_id is provided",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/stock.VehicleInfo"
+                        }
+                    ]
+                }
+            }
+        },
+        "stock.VehicleInfo": {
+            "type": "object",
+            "properties": {
+                "capacity": {
+                    "type": "number"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "license_plate": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                },
+                "vehicle_id": {
                     "type": "string"
                 }
             }

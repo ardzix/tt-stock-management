@@ -24,6 +24,7 @@ type StockTransaction struct {
 	ReferenceType  string         `gorm:"type:varchar(50)" json:"reference_type"`
 	Purpose        string         `gorm:"type:varchar(50)" json:"purpose"` // Sparepart, Transfer, Consumption, Other
 	Endpoint       string         `gorm:"type:text" json:"endpoint"`       // Free text
+	VehicleID      *uuid.UUID     `gorm:"type:uuid;index" json:"vehicle_id,omitempty"` // Optional vehicle reference
 	Note           string         `gorm:"type:text" json:"note"`
 	IdempotencyKey string         `gorm:"type:varchar(100);index" json:"idempotency_key,omitempty"`
 	CreatedBy      uuid.UUID      `gorm:"type:uuid;not null" json:"created_by"`
@@ -32,7 +33,8 @@ type StockTransaction struct {
 	DeletedAt      gorm.DeletedAt `gorm:"index" json:"deleted_at,omitempty"`
 
 	// Relations
-	Lines []StockTransactionLine `gorm:"foreignKey:TransactionID" json:"lines,omitempty"`
+	Lines   []StockTransactionLine `gorm:"foreignKey:TransactionID" json:"lines,omitempty"`
+	Vehicle *Vehicle                `gorm:"foreignKey:VehicleID" json:"vehicle,omitempty"`
 }
 
 func (st *StockTransaction) BeforeCreate(tx *gorm.DB) error {

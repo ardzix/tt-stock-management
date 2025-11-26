@@ -2,7 +2,7 @@ package stock
 
 import (
 	"StockManagementServer/internal/model"
-	facility_sku "StockManagementServer/internal/features/facility_sku"
+	"StockManagementServer/internal/features/vehicle"
 	"context"
 	"testing"
 	"time"
@@ -137,10 +137,79 @@ func (m *MockFacilitySKURepository) GetFacilityCompanyID(ctx context.Context, fa
 	return args.Get(0).(uuid.UUID), args.Error(1)
 }
 
+// MockVehicleRepository is a mock implementation of VehicleRepository
+type MockVehicleRepository struct {
+	mock.Mock
+}
+
+func (m *MockVehicleRepository) Create(ctx context.Context, vehicle *model.Vehicle) error {
+	args := m.Called(ctx, vehicle)
+	return args.Error(0)
+}
+
+func (m *MockVehicleRepository) FindByID(ctx context.Context, id, companyID uuid.UUID) (*model.Vehicle, error) {
+	args := m.Called(ctx, id, companyID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*model.Vehicle), args.Error(1)
+}
+
+func (m *MockVehicleRepository) FindByVehicleID(ctx context.Context, vehicleID string, companyID uuid.UUID) (*model.Vehicle, error) {
+	args := m.Called(ctx, vehicleID, companyID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*model.Vehicle), args.Error(1)
+}
+
+func (m *MockVehicleRepository) FindByLicensePlate(ctx context.Context, licensePlate string, companyID uuid.UUID) (*model.Vehicle, error) {
+	args := m.Called(ctx, licensePlate, companyID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*model.Vehicle), args.Error(1)
+}
+
+func (m *MockVehicleRepository) FindByFacility(ctx context.Context, facilityID, companyID uuid.UUID) ([]*model.Vehicle, error) {
+	args := m.Called(ctx, facilityID, companyID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]*model.Vehicle), args.Error(1)
+}
+
+func (m *MockVehicleRepository) List(ctx context.Context, req *vehicle.ListVehicleRequest, companyID uuid.UUID) ([]*model.Vehicle, int64, error) {
+	args := m.Called(ctx, req, companyID)
+	if args.Get(0) == nil {
+		return nil, 0, args.Error(2)
+	}
+	return args.Get(0).([]*model.Vehicle), args.Get(1).(int64), args.Error(2)
+}
+
+func (m *MockVehicleRepository) Update(ctx context.Context, vehicle *model.Vehicle) error {
+	args := m.Called(ctx, vehicle)
+	return args.Error(0)
+}
+
+func (m *MockVehicleRepository) Delete(ctx context.Context, id, companyID uuid.UUID) error {
+	args := m.Called(ctx, id, companyID)
+	return args.Error(0)
+}
+
+func (m *MockVehicleRepository) BeginTx(ctx context.Context) *gorm.DB {
+	args := m.Called(ctx)
+	if args.Get(0) == nil {
+		return &gorm.DB{}
+	}
+	return args.Get(0).(*gorm.DB)
+}
+
 func TestNewStockService(t *testing.T) {
 	mockRepo := new(MockStockRepository)
 	mockFacilitySKURepo := new(MockFacilitySKURepository)
-	service := NewStockService(mockRepo, mockFacilitySKURepo)
+	mockVehicleRepo := new(MockVehicleRepository)
+	service := NewStockService(mockRepo, mockFacilitySKURepo, mockVehicleRepo)
 	assert.NotNil(t, service)
 }
 
@@ -196,7 +265,8 @@ func TestStockService_GetTransactionByID(t *testing.T) {
 			mockFacilitySKURepo := new(MockFacilitySKURepository)
 			tt.setupMock(mockRepo)
 
-			service := NewStockService(mockRepo, mockFacilitySKURepo)
+			mockVehicleRepo := new(MockVehicleRepository)
+			service := NewStockService(mockRepo, mockFacilitySKURepo, mockVehicleRepo)
 			result, err := service.GetTransactionByID(context.Background(), tt.id, tt.companyID)
 
 			if tt.expectedError != "" {
@@ -267,7 +337,8 @@ func TestStockService_ListTransactions(t *testing.T) {
 			mockFacilitySKURepo := new(MockFacilitySKURepository)
 			tt.setupMock(mockRepo)
 
-			service := NewStockService(mockRepo, mockFacilitySKURepo)
+			mockVehicleRepo := new(MockVehicleRepository)
+			service := NewStockService(mockRepo, mockFacilitySKURepo, mockVehicleRepo)
 			result, err := service.ListTransactions(context.Background(), tt.companyID, tt.req)
 
 			if tt.expectedError != "" {
@@ -336,7 +407,8 @@ func TestStockService_ListOnHandStock(t *testing.T) {
 			mockFacilitySKURepo := new(MockFacilitySKURepository)
 			tt.setupMock(mockRepo)
 
-			service := NewStockService(mockRepo, mockFacilitySKURepo)
+			mockVehicleRepo := new(MockVehicleRepository)
+			service := NewStockService(mockRepo, mockFacilitySKURepo, mockVehicleRepo)
 			result, err := service.ListOnHandStock(context.Background(), tt.companyID, tt.req)
 
 			if tt.expectedError != "" {

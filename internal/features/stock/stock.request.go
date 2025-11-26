@@ -19,6 +19,7 @@ type CreateStockTransactionRequest struct {
 	ReferenceType string             `json:"reference_type"`
 	Purpose       string             `json:"purpose" validate:"omitempty,oneof=Sparepart Transfer Consumption Other"`
 	Endpoint      string             `json:"endpoint"`
+	VehicleID     string             `json:"vehicle_id" validate:"omitempty,uuid"` // Optional vehicle UUID
 	Note          string             `json:"note"`
 	Lines         []StockLineRequest `json:"lines" validate:"required,min=1,dive"`
 }
@@ -31,14 +32,14 @@ func (j *JSONDate) UnmarshalJSON(b []byte) error {
 	s := string(b)
 	// Remove quotes
 	s = s[1 : len(s)-1]
-	
+
 	// Try multiple date formats
 	formats := []string{
 		"2006-01-02",
 		"2006-01-02T15:04:05Z07:00",
 		time.RFC3339,
 	}
-	
+
 	var t time.Time
 	var err error
 	for _, format := range formats {
@@ -48,7 +49,7 @@ func (j *JSONDate) UnmarshalJSON(b []byte) error {
 			return nil
 		}
 	}
-	
+
 	return err
 }
 

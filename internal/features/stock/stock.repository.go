@@ -39,6 +39,7 @@ func (r *stockRepository) FindTransactionByID(ctx context.Context, id uuid.UUID,
 	err := r.db.WithContext(ctx).
 		Preload("Lines.Facility").
 		Preload("Lines.SKU").
+		Preload("Vehicle").
 		Where("id = ? AND company_id = ?", id, companyID).
 		First(&st).Error
 	if err != nil {
@@ -67,6 +68,7 @@ func (r *stockRepository) FindByIdempotencyKey(ctx context.Context, key string, 
 	err := r.db.WithContext(ctx).
 		Preload("Lines.Facility").
 		Preload("Lines.SKU").
+		Preload("Vehicle").
 		Where("idempotency_key = ? AND company_id = ?", key, companyID).
 		First(&st).Error
 	if err != nil {

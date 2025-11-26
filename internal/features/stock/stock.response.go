@@ -28,10 +28,20 @@ type StockTransactionResponse struct {
 	ReferenceType string              `json:"reference_type"`
 	Purpose       string              `json:"purpose"`
 	Endpoint      string              `json:"endpoint"`
+	VehicleID     *uuid.UUID          `json:"vehicle_id,omitempty"`
+	VehicleInfo   *VehicleInfo         `json:"vehicle_info,omitempty"` // Vehicle details if vehicle_id is provided
 	Note          string              `json:"note"`
 	CreatedBy     uuid.UUID           `json:"created_by"`
 	CreatedAt     time.Time           `json:"created_at"`
 	Lines         []StockLineResponse `json:"lines,omitempty"`
+}
+
+type VehicleInfo struct {
+	ID           uuid.UUID `json:"id"`
+	VehicleID    string    `json:"vehicle_id"`
+	LicensePlate string    `json:"license_plate"`
+	Type         string    `json:"type"`
+	Capacity     float64   `json:"capacity"`
 }
 
 func ToStockTransactionResponse(st *model.StockTransaction) *StockTransactionResponse {
@@ -44,9 +54,21 @@ func ToStockTransactionResponse(st *model.StockTransaction) *StockTransactionRes
 		ReferenceType: st.ReferenceType,
 		Purpose:       st.Purpose,
 		Endpoint:      st.Endpoint,
+		VehicleID:     st.VehicleID,
 		Note:          st.Note,
 		CreatedBy:     st.CreatedBy,
 		CreatedAt:     st.CreatedAt,
+	}
+
+	// Include vehicle info if vehicle is loaded
+	if st.Vehicle != nil {
+		resp.VehicleInfo = &VehicleInfo{
+			ID:           st.Vehicle.ID,
+			VehicleID:    st.Vehicle.VehicleID,
+			LicensePlate: st.Vehicle.LicensePlate,
+			Type:         st.Vehicle.Type,
+			Capacity:     st.Vehicle.Capacity,
+		}
 	}
 
 	if len(st.Lines) > 0 {

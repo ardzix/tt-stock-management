@@ -23,7 +23,7 @@ func NewStockHandler(service StockService) *StockHandler {
 
 // CreateTransaction godoc
 // @Summary Create stock transaction
-// @Description Create a new stock transaction (IN/OUT/ADJUST)
+// @Description Create a new stock transaction (IN/OUT/ADJUST). Purpose can be: Sparepart, Transfer, Consumption, Other. Vehicle ID is optional.
 // @Tags Stock Transaction
 // @Accept json
 // @Produce json

@@ -3,6 +3,7 @@ package stock
 import (
 	"StockManagementServer/internal/model"
 	facility_sku "StockManagementServer/internal/features/facility_sku"
+	"StockManagementServer/internal/features/vehicle"
 	"context"
 	"errors"
 	"fmt"
@@ -14,12 +15,14 @@ import (
 type stockService struct {
 	repo            StockRepository
 	facilitySKURepo facility_sku.FacilitySKURepository
+	vehicleRepo     vehicle.VehicleRepository
 }
 
-func NewStockService(repo StockRepository, facilitySKURepo facility_sku.FacilitySKURepository) StockService {
+func NewStockService(repo StockRepository, facilitySKURepo facility_sku.FacilitySKURepository, vehicleRepo vehicle.VehicleRepository) StockService {
 	return &stockService{
 		repo:            repo,
 		facilitySKURepo: facilitySKURepo,
+		vehicleRepo:     vehicleRepo,
 	}
 }
 
@@ -40,6 +43,26 @@ func (s *stockService) CreateTransaction(ctx context.Context, companyID, userID 
 		
 		// Convert JSONDate to time.Time
 		trxDate := req.TrxDate.Time()
+
+	// Validate and set vehicle_id if provided
+	var vehicleID *uuid.UUID
+	if req.VehicleID != "" {
+		parsedVehicleID, err := uuid.Parse(req.VehicleID)
+		if err != nil {
+			return nil, fmt.Errorf("invalid vehicle ID: %s", req.VehicleID)
+		}
+		
+		// Validate vehicle exists and belongs to company
+		vehicle, err := s.vehicleRepo.FindByID(ctx, parsedVehicleID, companyID)
+		if err != nil {
+			return nil, fmt.Errorf("failed to validate vehicle: %w", err)
+		}
+		if vehicle == nil {
+			return nil, fmt.Errorf("vehicle not found or does not belong to your company")
+		}
+		
+		vehicleID = &parsedVehicleID
+	}
 
 	// Validate transaction type
 	isInbound := false
@@ -70,6 +93,7 @@ func (s *stockService) CreateTransaction(ctx context.Context, companyID, userID 
 		ReferenceType:  req.ReferenceType,
 		Purpose:        req.Purpose,
 		Endpoint:       req.Endpoint,
+		VehicleID:      vehicleID,
 		Note:           req.Note,
 		IdempotencyKey: idempotencyKey,
 		CreatedBy:      userID,
