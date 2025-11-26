@@ -46,6 +46,22 @@ func (m *MockDashboardRepository) GetFacilityStock(ctx context.Context, companyI
 	return args.Get(0).([]FacilityStockResponse), args.Error(1)
 }
 
+func (m *MockDashboardRepository) GetStockDistribution(ctx context.Context, companyID uuid.UUID) (*StockDistributionResponse, error) {
+	args := m.Called(ctx, companyID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*StockDistributionResponse), args.Error(1)
+}
+
+func (m *MockDashboardRepository) GetTopMovingSKUs(ctx context.Context, companyID uuid.UUID, days int, limit int) ([]TopMovingSKUResponse, error) {
+	args := m.Called(ctx, companyID, days, limit)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]TopMovingSKUResponse), args.Error(1)
+}
+
 func TestNewDashboardService(t *testing.T) {
 	mockRepo := new(MockDashboardRepository)
 	service := NewDashboardService(mockRepo)
@@ -348,13 +364,196 @@ func TestDashboardService_GetFacilityStock(t *testing.T) {
 		},
 	}
 
-	for _, tt := range tests {
+		for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			mockRepo := new(MockDashboardRepository)
 			tt.setupMock(mockRepo)
 
 			service := NewDashboardService(mockRepo)
 			result, err := service.GetFacilityStock(context.Background(), tt.companyID)
+
+			if tt.expectedError != "" {
+				assert.Error(t, err)
+				assert.Nil(t, result)
+			} else {
+				assert.NoError(t, err)
+				assert.NotNil(t, result)
+			}
+
+			mockRepo.AssertExpectations(t)
+		})
+	}
+}
+
+func TestDashboardService_GetStockDistribution(t *testing.T) {
+	companyID := uuid.New()
+	tests := []struct {
+		name          string
+		companyID     uuid.UUID
+		setupMock     func(*MockDashboardRepository)
+		expectedError string
+	}{
+		{
+			name:      "success get stock distribution",
+			companyID: companyID,
+			setupMock: func(m *MockDashboardRepository) {
+				response := &StockDistributionResponse{
+					Warehouses: []FacilityStockResponse{
+						{
+							FacilityID:    uuid.New().String(),
+							FacilityName:  "Warehouse 1",
+							TotalQty:      500.0,
+							TotalSKUs:     10,
+							LowStockCount: 2,
+							Percentage:    50.0,
+						},
+					},
+					TotalQty: 1000.0,
+				}
+				m.On("GetStockDistribution", mock.Anything, companyID).Return(response, nil)
+			},
+			expectedError: "",
+		},
+		{
+			name:      "error from repository",
+			companyID: companyID,
+			setupMock: func(m *MockDashboardRepository) {
+				m.On("GetStockDistribution", mock.Anything, companyID).Return(nil, assert.AnError)
+			},
+			expectedError: "assert.AnError general error for testing",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mockRepo := new(MockDashboardRepository)
+			tt.setupMock(mockRepo)
+
+			service := NewDashboardService(mockRepo)
+			result, err := service.GetStockDistribution(context.Background(), tt.companyID)
+
+			if tt.expectedError != "" {
+				assert.Error(t, err)
+				assert.Nil(t, result)
+			} else {
+				assert.NoError(t, err)
+				assert.NotNil(t, result)
+			}
+
+			mockRepo.AssertExpectations(t)
+		})
+	}
+}
+
+func TestDashboardService_GetTopMovingSKUs(t *testing.T) {
+	companyID := uuid.New()
+	tests := []struct {
+		name          string
+		companyID     uuid.UUID
+		days          int
+		limit         int
+		setupMock     func(*MockDashboardRepository)
+		expectedError string
+		expectedDays  int
+		expectedLimit int
+	}{
+		{
+			name:      "success get top moving SKUs",
+			companyID: companyID,
+			days:      30,
+			limit:     10,
+			setupMock: func(m *MockDashboardRepository) {
+				response := []TopMovingSKUResponse{
+					{
+						SKUCode:     "SKU001",
+						SKUName:     "Product 1",
+						Category:    "Electronics",
+						TotalInQty:  1000.0,
+						TotalOutQty: 850.0,
+						NetMovement: 150.0,
+						TrxCount:    25,
+						OnHandQty:   500.0,
+					},
+				}
+				m.On("GetTopMovingSKUs", mock.Anything, companyID, 30, 10).Return(response, nil)
+			},
+			expectedError: "",
+			expectedDays:  30,
+			expectedLimit: 10,
+		},
+		{
+			name:      "days less than 1 defaults to 30",
+			companyID: companyID,
+			days:      0,
+			limit:     10,
+			setupMock: func(m *MockDashboardRepository) {
+				response := []TopMovingSKUResponse{}
+				m.On("GetTopMovingSKUs", mock.Anything, companyID, 30, 10).Return(response, nil)
+			},
+			expectedError: "",
+			expectedDays:  30,
+			expectedLimit: 10,
+		},
+		{
+			name:      "days greater than 365 defaults to 365",
+			companyID: companyID,
+			days:      400,
+			limit:     10,
+			setupMock: func(m *MockDashboardRepository) {
+				response := []TopMovingSKUResponse{}
+				m.On("GetTopMovingSKUs", mock.Anything, companyID, 365, 10).Return(response, nil)
+			},
+			expectedError: "",
+			expectedDays:  365,
+			expectedLimit: 10,
+		},
+		{
+			name:      "limit less than 1 defaults to 10",
+			companyID: companyID,
+			days:      30,
+			limit:     0,
+			setupMock: func(m *MockDashboardRepository) {
+				response := []TopMovingSKUResponse{}
+				m.On("GetTopMovingSKUs", mock.Anything, companyID, 30, 10).Return(response, nil)
+			},
+			expectedError: "",
+			expectedDays:  30,
+			expectedLimit: 10,
+		},
+		{
+			name:      "limit greater than 50 defaults to 50",
+			companyID: companyID,
+			days:      30,
+			limit:     100,
+			setupMock: func(m *MockDashboardRepository) {
+				response := []TopMovingSKUResponse{}
+				m.On("GetTopMovingSKUs", mock.Anything, companyID, 30, 50).Return(response, nil)
+			},
+			expectedError: "",
+			expectedDays:  30,
+			expectedLimit: 50,
+		},
+		{
+			name:      "error from repository",
+			companyID: companyID,
+			days:      30,
+			limit:     10,
+			setupMock: func(m *MockDashboardRepository) {
+				m.On("GetTopMovingSKUs", mock.Anything, companyID, 30, 10).Return(nil, assert.AnError)
+			},
+			expectedError: "assert.AnError general error for testing",
+			expectedDays:  30,
+			expectedLimit: 10,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mockRepo := new(MockDashboardRepository)
+			tt.setupMock(mockRepo)
+
+			service := NewDashboardService(mockRepo)
+			result, err := service.GetTopMovingSKUs(context.Background(), tt.companyID, tt.days, tt.limit)
 
 			if tt.expectedError != "" {
 				assert.Error(t, err)

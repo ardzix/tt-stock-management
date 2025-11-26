@@ -62,6 +62,7 @@ func setupTestApp(handler *StockHandler, companyID, userID *uuid.UUID) *fiber.Ap
 				CompanyID: *companyID,
 			}
 			c.Locals("user", user)
+			c.Locals("company_id", *companyID) // Set company_id for GetCompanyIDFromFiberContext
 			return c.Next()
 		})
 	}

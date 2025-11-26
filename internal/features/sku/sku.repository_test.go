@@ -265,7 +265,7 @@ func TestSKURepository_HasStock(t *testing.T) {
 
 	// Create stock balance (need FacilityID)
 	stockBalance := &model.StockBalance{
-		SKUID:      skuID,
+		SkuId:      skuID,
 		CompanyID:  companyID,
 		FacilityID: facilityID,
 		OnHandQty:  10,
@@ -275,9 +275,9 @@ func TestSKURepository_HasStock(t *testing.T) {
 
 	// Verify the stock balance was created correctly using struct
 	var createdBalance model.StockBalance
-	err = db.Where(&model.StockBalance{SKUID: skuID}).First(&createdBalance).Error
+	err = db.Where(&model.StockBalance{SkuId: skuID}).First(&createdBalance).Error
 	assert.NoError(t, err, "Stock balance should be created")
-	assert.Equal(t, skuID, createdBalance.SKUID)
+	assert.Equal(t, skuID, createdBalance.SkuId)
 
 	// Test HasStock - has stock using repository method
 	// Note: This test may fail with SQLite due to column name differences
@@ -294,7 +294,7 @@ func TestSKURepository_HasStock(t *testing.T) {
 
 	// Test HasStock - zero quantity (should return false)
 	stockBalance2 := &model.StockBalance{
-		SKUID:      uuid.New(),
+		SkuId:      uuid.New(),
 		CompanyID:  companyID,
 		FacilityID: facilityID,
 		OnHandQty:  0,
@@ -302,7 +302,7 @@ func TestSKURepository_HasStock(t *testing.T) {
 	err = db.Create(stockBalance2).Error
 	assert.NoError(t, err)
 
-	hasStock, err = repo.HasStock(ctx, stockBalance2.SKUID, companyID)
+	hasStock, err = repo.HasStock(ctx, stockBalance2.SkuId, companyID)
 	if err != nil {
 		t.Skipf("Skipping HasStock test with SQLite due to column name mapping: %v (works correctly with PostgreSQL)", err)
 		return

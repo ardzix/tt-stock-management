@@ -86,6 +86,7 @@ func setupTestAppWithMiddleware(handler *SKUHandler, companyID *uuid.UUID) *fibe
 				CompanyID: *companyID,
 			}
 			c.Locals("user", user)
+			c.Locals("company_id", *companyID) // Set company_id for GetCompanyIDFromFiberContext
 			return c.Next()
 		})
 	}

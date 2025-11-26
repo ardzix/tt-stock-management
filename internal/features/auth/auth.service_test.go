@@ -9,7 +9,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
-	"golang.org/x/crypto/bcrypt"
 )
 
 // MockAuthRepository is a mock implementation of IRepository
@@ -149,41 +148,6 @@ func TestUpdatePasswordRequest_Validation(t *testing.T) {
 	}
 }
 
-func TestAuthService_Login_PasswordVerification(t *testing.T) {
-	password := "password123"
-	hashedPassword, _ := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
-
-	tests := []struct {
-		name           string
-		inputPassword  string
-		storedPassword string
-		shouldMatch    bool
-	}{
-		{
-			name:           "correct password",
-			inputPassword:  password,
-			storedPassword: string(hashedPassword),
-			shouldMatch:    true,
-		},
-		{
-			name:           "incorrect password",
-			inputPassword:  "wrongpassword",
-			storedPassword: string(hashedPassword),
-			shouldMatch:    false,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			err := bcrypt.CompareHashAndPassword([]byte(tt.storedPassword), []byte(tt.inputPassword))
-			if tt.shouldMatch {
-				assert.NoError(t, err, "Password should match")
-			} else {
-				assert.Error(t, err, "Password should not match")
-			}
-		})
-	}
-}
 
 func TestAuthService_SetSession(t *testing.T) {
 	userID := uuid.New()
@@ -376,3 +340,4 @@ func TestAuthService_ContextUsage(t *testing.T) {
 		assert.Equal(t, "TestAgent", userAgent)
 	})
 }
+

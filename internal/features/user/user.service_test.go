@@ -257,3 +257,71 @@ func TestUserService_Update(t *testing.T) {
 	}
 }
 
+
+func TestUserService_Index(t *testing.T) {
+	tests := []struct {
+		name          string
+		req           *helper.PaginationRequest
+		setupMock     func(*MockUserRepository)
+		expectedError string
+	}{
+		{
+			name: "success list users",
+			req: &helper.PaginationRequest{
+				Page:     1,
+				PageSize: 10,
+			},
+			setupMock: func(m *MockUserRepository) {
+				paginated := dt.PaginatedResponse[model.User]{
+					Records: []model.User{
+						{
+							ID:        uuid.New(),
+							Email:     "user1@example.com",
+							FirstName: "User",
+							LastName:  "One",
+						},
+					},
+					TotalCount: 1,
+					TotalPages: 1,
+					Page:       1,
+					PageSize:   10,
+				}
+				m.On("GetPaginated", mock.AnythingOfType("*dt.Request")).Return(paginated, nil)
+			},
+			expectedError: "",
+		},
+		{
+			name: "error from repository",
+			req: &helper.PaginationRequest{
+				Page:     1,
+				PageSize: 10,
+			},
+			setupMock: func(m *MockUserRepository) {
+				m.On("GetPaginated", mock.AnythingOfType("*dt.Request")).Return(dt.PaginatedResponse[model.User]{}, assert.AnError)
+			},
+			expectedError: "assert.AnError general error for testing",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mockRepo := new(MockUserRepository)
+			tt.setupMock(mockRepo)
+
+			service := &UserService{
+				repository: mockRepo,
+			}
+			result, err := service.Index(tt.req)
+
+			if tt.expectedError != "" {
+				assert.Error(t, err)
+				assert.Nil(t, result)
+			} else {
+				assert.NoError(t, err)
+				assert.NotNil(t, result)
+			}
+
+			mockRepo.AssertExpectations(t)
+		})
+	}
+}

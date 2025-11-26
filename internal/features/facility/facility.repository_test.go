@@ -261,7 +261,7 @@ func TestFacilityRepository_HasStock(t *testing.T) {
 
 	// Create stock balance
 	stockBalance := &model.StockBalance{
-		SKUID:      skuID,
+		SkuId:      skuID,
 		CompanyID:  companyID,
 		FacilityID: facilityID,
 		OnHandQty:  10,
@@ -279,7 +279,7 @@ func TestFacilityRepository_HasStock(t *testing.T) {
 
 	// Test HasStock - zero quantity (should return false)
 	stockBalance2 := &model.StockBalance{
-		SKUID:      uuid.New(),
+		SkuId:      uuid.New(),
 		CompanyID:  companyID,
 		FacilityID: facilityID,
 		OnHandQty:  0,
