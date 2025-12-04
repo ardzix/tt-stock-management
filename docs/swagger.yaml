@@ -616,7 +616,11 @@ definitions:
         - ADJUST_OUT
         type: string
       vehicle_id:
-        description: Optional vehicle UUID
+        description: Optional vehicle UUID (FK to vehicles table)
+        type: string
+      vehicle_text:
+        description: Optional vehicle text (free text alternative)
+        maxLength: 255
         type: string
     required:
     - lines
@@ -758,6 +762,9 @@ definitions:
         allOf:
         - $ref: '#/definitions/stock.VehicleInfo'
         description: Vehicle details if vehicle_id is provided
+      vehicle_text:
+        description: Free text vehicle if vehicle_id is not provided
+        type: string
     type: object
   stock.VehicleInfo:
     properties:
@@ -2566,7 +2573,8 @@ paths:
       consumes:
       - application/json
       description: 'Create a new stock transaction (IN/OUT/ADJUST). Purpose can be:
-        Sparepart, Transfer, Consumption, Other. Vehicle ID is optional.'
+        Sparepart, Transfer, Consumption, Other. Vehicle can be specified either by
+        vehicle_id (FK to vehicles table) or vehicle_text (free text), both are optional.'
       parameters:
       - description: Idempotency key for safe retries
         in: header

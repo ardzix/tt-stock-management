@@ -29,6 +29,7 @@ type StockTransactionResponse struct {
 	Purpose       string              `json:"purpose"`
 	Endpoint      string              `json:"endpoint"`
 	VehicleID     *uuid.UUID          `json:"vehicle_id,omitempty"`
+	VehicleText   string              `json:"vehicle_text,omitempty"` // Free text vehicle if vehicle_id is not provided
 	VehicleInfo   *VehicleInfo         `json:"vehicle_info,omitempty"` // Vehicle details if vehicle_id is provided
 	Note          string              `json:"note"`
 	CreatedBy     uuid.UUID           `json:"created_by"`
@@ -55,6 +56,7 @@ func ToStockTransactionResponse(st *model.StockTransaction) *StockTransactionRes
 		Purpose:       st.Purpose,
 		Endpoint:      st.Endpoint,
 		VehicleID:     st.VehicleID,
+		VehicleText:   st.VehicleText,
 		Note:          st.Note,
 		CreatedBy:     st.CreatedBy,
 		CreatedAt:     st.CreatedAt,

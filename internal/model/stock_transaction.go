@@ -24,7 +24,8 @@ type StockTransaction struct {
 	ReferenceType  string         `gorm:"type:varchar(50)" json:"reference_type"`
 	Purpose        string         `gorm:"type:varchar(50)" json:"purpose"` // Sparepart, Transfer, Consumption, Other
 	Endpoint       string         `gorm:"type:text" json:"endpoint"`       // Free text
-	VehicleID      *uuid.UUID     `gorm:"type:uuid;index" json:"vehicle_id,omitempty"` // Optional vehicle reference
+	VehicleID      *uuid.UUID     `gorm:"type:uuid;index" json:"vehicle_id,omitempty"` // Optional vehicle reference (FK to vehicles table)
+	VehicleText    string         `gorm:"type:varchar(255)" json:"vehicle_text,omitempty"` // Optional vehicle text (free text alternative)
 	Note           string         `gorm:"type:text" json:"note"`
 	IdempotencyKey string         `gorm:"type:varchar(100);index" json:"idempotency_key,omitempty"`
 	CreatedBy      uuid.UUID      `gorm:"type:uuid;not null" json:"created_by"`

@@ -96,7 +96,8 @@ func (r *dashboardRepository) GetOverview(ctx context.Context, companyID uuid.UU
 }
 
 func (r *dashboardRepository) GetStockMovement(ctx context.Context, companyID uuid.UUID, days int) ([]StockMovementResponse, error) {
-	var movements []StockMovementResponse
+	// Initialize as empty slice so JSON encoding returns [] instead of null when no data
+	movements := make([]StockMovementResponse, 0)
 
 	query := `
 		SELECT 
@@ -114,7 +115,6 @@ func (r *dashboardRepository) GetStockMovement(ctx context.Context, companyID uu
 
 	dateFrom := time.Now().AddDate(0, 0, -days)
 	err := r.db.WithContext(ctx).Raw(query, companyID, dateFrom).Scan(&movements).Error
-
 	return movements, err
 }
 
@@ -200,28 +200,40 @@ func (r *dashboardRepository) GetTopMovingSKUs(ctx context.Context, companyID uu
 
 	dateFrom := time.Now().AddDate(0, 0, -days)
 
+	// Use subquery to calculate net_movement first, then order by it
 	query := `
 		SELECT 
-			s.sku_code,
-			s.name as sku_name,
-			COALESCE(s.category, '') as category,
-			COALESCE(SUM(CASE WHEN st.trx_type IN ('IN', 'ADJUST_IN') THEN stl.qty ELSE 0 END), 0) as total_in_qty,
-			COALESCE(SUM(CASE WHEN st.trx_type IN ('OUT', 'ADJUST_OUT') THEN stl.qty ELSE 0 END), 0) as total_out_qty,
-			COALESCE(SUM(CASE WHEN st.trx_type IN ('IN', 'ADJUST_IN') THEN stl.qty ELSE 0 END), 0) - 
-			COALESCE(SUM(CASE WHEN st.trx_type IN ('OUT', 'ADJUST_OUT') THEN stl.qty ELSE 0 END), 0) as net_movement,
-			COUNT(DISTINCT st.id) as trx_count,
-			COALESCE((
-				SELECT SUM(sb.on_hand_qty)
-				FROM stock_balances sb
-				WHERE sb.sku_id = s.id AND sb.company_id = ?
-			), 0) as on_hand_qty
-		FROM stock_transaction_lines stl
-		JOIN stock_transactions st ON st.id = stl.transaction_id
-		JOIN skus s ON s.id = stl.sku_id
-		WHERE st.company_id = ?
-			AND st.trx_date >= ?
-			AND st.deleted_at IS NULL
-		GROUP BY s.id, s.sku_code, s.name, s.category
+			sku_code,
+			sku_name,
+			category,
+			total_in_qty,
+			total_out_qty,
+			net_movement,
+			trx_count,
+			on_hand_qty
+		FROM (
+			SELECT 
+				s.sku_code,
+				s.name as sku_name,
+				COALESCE(s.category, '') as category,
+				COALESCE(SUM(CASE WHEN st.trx_type IN ('IN', 'ADJUST_IN') THEN stl.qty ELSE 0 END), 0) as total_in_qty,
+				COALESCE(SUM(CASE WHEN st.trx_type IN ('OUT', 'ADJUST_OUT') THEN stl.qty ELSE 0 END), 0) as total_out_qty,
+				COALESCE(SUM(CASE WHEN st.trx_type IN ('IN', 'ADJUST_IN') THEN stl.qty ELSE 0 END), 0) - 
+				COALESCE(SUM(CASE WHEN st.trx_type IN ('OUT', 'ADJUST_OUT') THEN stl.qty ELSE 0 END), 0) as net_movement,
+				COUNT(DISTINCT st.id) as trx_count,
+				COALESCE((
+					SELECT SUM(sb.on_hand_qty)
+					FROM stock_balances sb
+					WHERE sb.sku_id = s.id AND sb.company_id = ?
+				), 0) as on_hand_qty
+			FROM stock_transaction_lines stl
+			JOIN stock_transactions st ON st.id = stl.transaction_id
+			JOIN skus s ON s.id = stl.sku_id
+			WHERE st.company_id = ?
+				AND st.trx_date >= ?
+				AND st.deleted_at IS NULL
+			GROUP BY s.id, s.sku_code, s.name, s.category
+		) as sku_movements
 		ORDER BY ABS(net_movement) DESC
 		LIMIT ?
 	`

@@ -51,15 +51,17 @@ func (r *facilitySKURepository) Create(ctx context.Context, fs *model.FacilitySK
 
 	// Use raw SQL to ensure correct column names
 	query := `
-		INSERT INTO facility_skus (id, company_id, facility_id, sku_id, low_stock_threshold, status, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		INSERT INTO facility_skus (id, company_id, facility_id, sku_id, description, low_stock_threshold, high_stock_threshold, status, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 	`
 	result := r.db.WithContext(ctx).Exec(query,
 		fs.ID,
 		fs.CompanyID,
 		fs.FacilityID,
 		fs.SkuId,
+		fs.Description,
 		fs.LowStockThreshold,
+		fs.HighStockThreshold,
 		fs.Status,
 		fs.CreatedAt,
 		fs.UpdatedAt,
@@ -79,19 +81,21 @@ func (r *facilitySKURepository) Create(ctx context.Context, fs *model.FacilitySK
 	}
 	// Verify the insert by querying it back
 	type FacilitySKURow struct {
-		ID                string
-		CompanyID         string
-		FacilityID        string
-		SkuID             string
-		LowStockThreshold float64
-		Status            string
-		CreatedAt         time.Time
-		UpdatedAt         time.Time
-		DeletedAt         *time.Time
+		ID                 string
+		CompanyID          string
+		FacilityID         string
+		SkuID              string
+		Description        string
+		LowStockThreshold  float64
+		HighStockThreshold float64
+		Status             string
+		CreatedAt          time.Time
+		UpdatedAt          time.Time
+		DeletedAt          *time.Time
 	}
 	var verifyRow FacilitySKURow
 	verifyQuery := `
-		SELECT id, company_id, facility_id, sku_id, low_stock_threshold, status, created_at, updated_at, deleted_at
+		SELECT id, company_id, facility_id, sku_id, description, low_stock_threshold, high_stock_threshold, status, created_at, updated_at, deleted_at
 		FROM facility_skus
 		WHERE id = $1 AND deleted_at IS NULL
 		LIMIT 1
@@ -109,20 +113,22 @@ func (r *facilitySKURepository) FindByID(ctx context.Context, id uuid.UUID, comp
 	// Use raw SQL with explicit column mapping
 	// Scan to string first, then parse to UUID to avoid scan errors
 	type FacilitySKURow struct {
-		ID                string
-		CompanyID         string
-		FacilityID        string
-		SkuID             string `gorm:"column:sku_id"`
-		LowStockThreshold float64
-		Status            string
-		CreatedAt         time.Time
-		UpdatedAt         time.Time
-		DeletedAt         *time.Time
+		ID                 string
+		CompanyID          string
+		FacilityID         string
+		SkuID              string `gorm:"column:sku_id"`
+		Description        string
+		LowStockThreshold  float64
+		HighStockThreshold float64
+		Status             string
+		CreatedAt          time.Time
+		UpdatedAt          time.Time
+		DeletedAt          *time.Time
 	}
 
 	var row FacilitySKURow
 	query := `
-		SELECT id, company_id, facility_id, sku_id, low_stock_threshold, status, created_at, updated_at, deleted_at
+		SELECT id, company_id, facility_id, sku_id, description, low_stock_threshold, high_stock_threshold, status, created_at, updated_at, deleted_at
 		FROM facility_skus
 		WHERE id = $1 AND company_id = $2 AND deleted_at IS NULL
 		LIMIT 1
@@ -147,13 +153,15 @@ func (r *facilitySKURepository) FindByID(ctx context.Context, id uuid.UUID, comp
 	skuIDParsed, _ := uuid.Parse(row.SkuID)
 
 	fs := &model.FacilitySKU{
-		ID:                idParsed,
-		CompanyID:         companyIDParsed,
-		FacilityID:        facilityIDParsed,
-		SkuId:             skuIDParsed,
-		LowStockThreshold: row.LowStockThreshold,
-		Status:            row.Status,
-		CreatedAt:         row.CreatedAt,
+		ID:                 idParsed,
+		CompanyID:          companyIDParsed,
+		FacilityID:         facilityIDParsed,
+		SkuId:              skuIDParsed,
+		Description:        row.Description,
+		LowStockThreshold:  row.LowStockThreshold,
+		HighStockThreshold: row.HighStockThreshold,
+		Status:             row.Status,
+		CreatedAt:          row.CreatedAt,
 		UpdatedAt:         row.UpdatedAt,
 	}
 
@@ -171,15 +179,17 @@ func (r *facilitySKURepository) FindByFacilityAndSKU(ctx context.Context, facili
 	// Use raw SQL with explicit column mapping
 	// Scan to string first, then parse to UUID to avoid scan errors
 	type FacilitySKURow struct {
-		ID                string
-		CompanyID         string
-		FacilityID        string
-		SkuID             string `gorm:"column:sku_id"`
-		LowStockThreshold float64
-		Status            string
-		CreatedAt         time.Time
-		UpdatedAt         time.Time
-		DeletedAt         *time.Time
+		ID                 string
+		CompanyID          string
+		FacilityID         string
+		SkuID              string `gorm:"column:sku_id"`
+		Description        string
+		LowStockThreshold  float64
+		HighStockThreshold float64
+		Status             string
+		CreatedAt          time.Time
+		UpdatedAt          time.Time
+		DeletedAt          *time.Time
 	}
 
 	var row FacilitySKURow
@@ -195,7 +205,7 @@ func (r *facilitySKURepository) FindByFacilityAndSKU(ctx context.Context, facili
 	fmt.Printf("DEBUG FindByFacilityAndSKU: Rows matching FacilityID=%s and SkuID=%s: %d\n", facilityID, skuID, matchCount)
 
 	query := `
-		SELECT id, company_id, facility_id, sku_id, low_stock_threshold, status, created_at, updated_at, deleted_at
+		SELECT id, company_id, facility_id, sku_id, description, low_stock_threshold, high_stock_threshold, status, created_at, updated_at, deleted_at
 		FROM facility_skus
 		WHERE facility_id = $1 AND sku_id = $2 AND company_id = $3 AND deleted_at IS NULL
 		LIMIT 1
@@ -226,14 +236,16 @@ func (r *facilitySKURepository) FindByFacilityAndSKU(ctx context.Context, facili
 	skuIDParsed, _ := uuid.Parse(row.SkuID)
 
 	fs := &model.FacilitySKU{
-		ID:                id,
-		CompanyID:         companyIDParsed,
-		FacilityID:        facilityIDParsed,
-		SkuId:             skuIDParsed,
-		LowStockThreshold: row.LowStockThreshold,
-		Status:            row.Status,
-		CreatedAt:         row.CreatedAt,
-		UpdatedAt:         row.UpdatedAt,
+		ID:                 id,
+		CompanyID:          companyIDParsed,
+		FacilityID:         facilityIDParsed,
+		SkuId:              skuIDParsed,
+		Description:        row.Description,
+		LowStockThreshold:  row.LowStockThreshold,
+		HighStockThreshold: row.HighStockThreshold,
+		Status:             row.Status,
+		CreatedAt:          row.CreatedAt,
+		UpdatedAt:          row.UpdatedAt,
 	}
 
 	// Manually load SKU if needed
@@ -250,15 +262,17 @@ func (r *facilitySKURepository) ListByFacility(ctx context.Context, facilityID, 
 	// Use raw SQL with explicit column mapping
 	// Scan to string first, then parse to UUID to avoid scan errors
 	type FacilitySKURow struct {
-		ID                string
-		CompanyID         string
-		FacilityID        string
-		SkuID             string `gorm:"column:sku_id"`
-		LowStockThreshold float64
-		Status            string
-		CreatedAt         time.Time
-		UpdatedAt         time.Time
-		DeletedAt         *time.Time
+		ID                 string
+		CompanyID          string
+		FacilityID         string
+		SkuID              string `gorm:"column:sku_id"`
+		Description        string
+		LowStockThreshold  float64
+		HighStockThreshold float64
+		Status             string
+		CreatedAt          time.Time
+		UpdatedAt          time.Time
+		DeletedAt          *time.Time
 	}
 
 	var rows []FacilitySKURow
@@ -285,7 +299,7 @@ func (r *facilitySKURepository) ListByFacility(ctx context.Context, facilityID, 
 	// Debug: First check if any data exists for this facility (without company_id filter)
 	var debugRows []FacilitySKURow
 	debugQuery := `
-		SELECT id, company_id, facility_id, sku_id, low_stock_threshold, status, created_at, updated_at, deleted_at
+		SELECT id, company_id, facility_id, sku_id, description, low_stock_threshold, high_stock_threshold, status, created_at, updated_at, deleted_at
 		FROM facility_skus
 		WHERE facility_id = $1 AND deleted_at IS NULL
 		ORDER BY created_at DESC
@@ -297,7 +311,7 @@ func (r *facilitySKURepository) ListByFacility(ctx context.Context, facilityID, 
 	}
 
 	query := `
-		SELECT id, company_id, facility_id, sku_id, low_stock_threshold, status, created_at, updated_at, deleted_at
+		SELECT id, company_id, facility_id, sku_id, description, low_stock_threshold, high_stock_threshold, status, created_at, updated_at, deleted_at
 		FROM facility_skus
 		WHERE facility_id = $1 AND company_id = $2 AND deleted_at IS NULL
 		ORDER BY created_at DESC
@@ -324,11 +338,13 @@ func (r *facilitySKURepository) ListByFacility(ctx context.Context, facilityID, 
 		skuIDParsed, _ := uuid.Parse(row.SkuID)
 
 		fs := model.FacilitySKU{
-			ID:                id,
-			CompanyID:         companyIDParsed,
+			ID:                 id,
+			CompanyID:          companyIDParsed,
 			FacilityID:        facilityIDParsed,
 			SkuId:             skuIDParsed,
+			Description:       row.Description,
 			LowStockThreshold: row.LowStockThreshold,
+			HighStockThreshold: row.HighStockThreshold,
 			Status:            row.Status,
 			CreatedAt:         row.CreatedAt,
 			UpdatedAt:         row.UpdatedAt,
@@ -349,11 +365,13 @@ func (r *facilitySKURepository) Update(ctx context.Context, fs *model.FacilitySK
 	// Use raw SQL to avoid GORM naming issues
 	query := `
 		UPDATE facility_skus 
-		SET low_stock_threshold = $1, status = $2, updated_at = $3
-		WHERE id = $4
+		SET description = $1, low_stock_threshold = $2, high_stock_threshold = $3, status = $4, updated_at = $5
+		WHERE id = $6
 	`
 	return r.db.WithContext(ctx).Exec(query,
+		fs.Description,
 		fs.LowStockThreshold,
+		fs.HighStockThreshold,
 		fs.Status,
 		fs.UpdatedAt,
 		fs.ID,

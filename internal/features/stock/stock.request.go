@@ -19,7 +19,8 @@ type CreateStockTransactionRequest struct {
 	ReferenceType string             `json:"reference_type"`
 	Purpose       string             `json:"purpose" validate:"omitempty,oneof=Sparepart Transfer Consumption Other"`
 	Endpoint      string             `json:"endpoint"`
-	VehicleID     string             `json:"vehicle_id" validate:"omitempty,uuid"` // Optional vehicle UUID
+	VehicleID     string             `json:"vehicle_id" validate:"omitempty,uuid"`     // Optional vehicle UUID (FK to vehicles table)
+	VehicleText   string             `json:"vehicle_text" validate:"omitempty,max=255"` // Optional vehicle text (free text alternative)
 	Note          string             `json:"note"`
 	Lines         []StockLineRequest `json:"lines" validate:"required,min=1,dive"`
 }

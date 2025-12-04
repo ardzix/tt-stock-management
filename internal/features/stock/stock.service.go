@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -44,9 +45,12 @@ func (s *stockService) CreateTransaction(ctx context.Context, companyID, userID 
 		// Convert JSONDate to time.Time
 		trxDate := req.TrxDate.Time()
 
-	// Validate and set vehicle_id if provided
+	// Validate and set vehicle_id or vehicle_text if provided
 	var vehicleID *uuid.UUID
+	var vehicleText string
+	
 	if req.VehicleID != "" {
+		// If vehicle_id is provided, use it (FK to vehicles table)
 		parsedVehicleID, err := uuid.Parse(req.VehicleID)
 		if err != nil {
 			return nil, fmt.Errorf("invalid vehicle ID: %s", req.VehicleID)
@@ -62,6 +66,12 @@ func (s *stockService) CreateTransaction(ctx context.Context, companyID, userID 
 		}
 		
 		vehicleID = &parsedVehicleID
+	} else if req.VehicleText != "" {
+		// If vehicle_id is not provided but vehicle_text is, use text (free text alternative)
+		vehicleText = strings.TrimSpace(req.VehicleText)
+		if vehicleText == "" {
+			return nil, fmt.Errorf("vehicle_text cannot be empty if provided")
+		}
 	}
 
 	// Validate transaction type
@@ -94,6 +104,7 @@ func (s *stockService) CreateTransaction(ctx context.Context, companyID, userID 
 		Purpose:        req.Purpose,
 		Endpoint:       req.Endpoint,
 		VehicleID:      vehicleID,
+		VehicleText:    vehicleText,
 		Note:           req.Note,
 		IdempotencyKey: idempotencyKey,
 		CreatedBy:      userID,
