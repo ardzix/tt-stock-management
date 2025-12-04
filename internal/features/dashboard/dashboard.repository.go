@@ -95,6 +95,94 @@ func (r *dashboardRepository) GetOverview(ctx context.Context, companyID uuid.UU
 	return &overview, nil
 }
 
+// GetOverviewByFacility returns dashboard overview filtered by a specific facility
+func (r *dashboardRepository) GetOverviewByFacility(ctx context.Context, companyID uuid.UUID, facilityID uuid.UUID) (*DashboardOverviewResponse, error) {
+	var overview DashboardOverviewResponse
+	today := time.Now().Format("2006-01-02")
+
+	// Total SKUs for this facility (distinct SKUs that have stock balance in this facility)
+	r.db.WithContext(ctx).Table("stock_balances").
+		Where("company_id = ? AND facility_id = ?", companyID, facilityID).
+		Select("COUNT(DISTINCT sku_id)").
+		Scan(&overview.TotalSKUs)
+
+	// Total On-Hand Quantity for this facility
+	var totalQty struct {
+		Total float64
+	}
+	r.db.WithContext(ctx).Table("stock_balances").
+		Select("COALESCE(SUM(on_hand_qty), 0) as total").
+		Where("company_id = ? AND facility_id = ?", companyID, facilityID).
+		Scan(&totalQty)
+	overview.TotalOnHandQty = totalQty.Total
+
+	// Active Warehouses (this facility only, either 0 or 1)
+	r.db.WithContext(ctx).Table("facilities f").
+		Joins("INNER JOIN stock_balances sb ON sb.facility_id = f.id").
+		Where("f.company_id = ? AND f.id = ? AND f.deleted_at IS NULL AND sb.on_hand_qty > 0", companyID, facilityID).
+		Distinct("f.id").
+		Count(&overview.ActiveWarehouses)
+
+	// Low Stock Alerts for this facility
+	r.db.WithContext(ctx).Table("stock_balances sb").
+		Joins("LEFT JOIN facility_skus fs ON fs.facility_id = sb.facility_id AND fs.sku_id = sb.sku_id").
+		Where("sb.company_id = ? AND sb.facility_id = ? AND sb.on_hand_qty > 0 AND sb.on_hand_qty <= COALESCE(fs.low_stock_threshold, 0)", companyID, facilityID).
+		Count(&overview.LowStockAlerts)
+
+	// Out of stock count for this facility
+	r.db.WithContext(ctx).Table("stock_balances").
+		Where("company_id = ? AND facility_id = ? AND on_hand_qty = 0", companyID, facilityID).
+		Count(&overview.OutOfStockCount)
+
+	// Throughput Overview - Today's transactions count for this facility
+	// We join transaction lines to filter by facility_id
+	r.db.WithContext(ctx).Table("stock_transactions st").
+		Joins("JOIN stock_transaction_lines stl ON stl.transaction_id = st.id").
+		Where("st.company_id = ? AND stl.facility_id = ? AND st.trx_date = ? AND st.trx_type IN ('IN', 'ADJUST_IN')", companyID, facilityID, today).
+		Distinct("st.id").
+		Count(&overview.ThroughputOverview.TodayInbound)
+
+	r.db.WithContext(ctx).Table("stock_transactions st").
+		Joins("JOIN stock_transaction_lines stl ON stl.transaction_id = st.id").
+		Where("st.company_id = ? AND stl.facility_id = ? AND st.trx_date = ? AND st.trx_type IN ('OUT', 'ADJUST_OUT')", companyID, facilityID, today).
+		Distinct("st.id").
+		Count(&overview.ThroughputOverview.TodayOutbound)
+
+	r.db.WithContext(ctx).Table("stock_transactions st").
+		Joins("JOIN stock_transaction_lines stl ON stl.transaction_id = st.id").
+		Where("st.company_id = ? AND stl.facility_id = ? AND st.trx_date = ? AND st.trx_type LIKE 'ADJUST%'", companyID, facilityID, today).
+		Distinct("st.id").
+		Count(&overview.ThroughputOverview.TodayAdjustment)
+
+	// Throughput Overview - Today's quantities (per facility)
+	var todayQty struct {
+		InboundQty    float64
+		OutboundQty   float64
+		AdjustmentQty float64
+	}
+	r.db.WithContext(ctx).Table("stock_transactions st").
+		Select(`
+			COALESCE(SUM(CASE WHEN st.trx_type IN ('IN', 'ADJUST_IN') THEN stl.qty ELSE 0 END), 0) as inbound_qty,
+			COALESCE(SUM(CASE WHEN st.trx_type IN ('OUT', 'ADJUST_OUT') THEN stl.qty ELSE 0 END), 0) as outbound_qty,
+			COALESCE(SUM(CASE WHEN st.trx_type LIKE 'ADJUST%' THEN stl.qty ELSE 0 END), 0) as adjustment_qty
+		`).
+		Joins("JOIN stock_transaction_lines stl ON stl.transaction_id = st.id").
+		Where("st.company_id = ? AND stl.facility_id = ? AND st.trx_date = ?", companyID, facilityID, today).
+		Scan(&todayQty)
+	overview.ThroughputOverview.InboundQty = todayQty.InboundQty
+	overview.ThroughputOverview.OutboundQty = todayQty.OutboundQty
+	overview.ThroughputOverview.AdjustmentQty = todayQty.AdjustmentQty
+
+	// Legacy fields for backward compatibility
+	overview.TotalFacilities = overview.ActiveWarehouses
+	overview.LowStockCount = overview.LowStockAlerts
+	overview.TodayInboundCount = overview.ThroughputOverview.TodayInbound
+	overview.TodayOutboundCount = overview.ThroughputOverview.TodayOutbound
+	overview.TodayAdjustmentCount = overview.ThroughputOverview.TodayAdjustment
+
+	return &overview, nil
+}
+
 func (r *dashboardRepository) GetStockMovement(ctx context.Context, companyID uuid.UUID, days int) ([]StockMovementResponse, error) {
 	// Initialize as empty slice so JSON encoding returns [] instead of null when no data
 	movements := make([]StockMovementResponse, 0)

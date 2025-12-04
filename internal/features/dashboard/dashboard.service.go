@@ -18,6 +18,10 @@ func (s *dashboardService) GetOverview(ctx context.Context, companyID uuid.UUID)
 	return s.repo.GetOverview(ctx, companyID)
 }
 
+func (s *dashboardService) GetOverviewByFacility(ctx context.Context, companyID uuid.UUID, facilityID uuid.UUID) (*DashboardOverviewResponse, error) {
+	return s.repo.GetOverviewByFacility(ctx, companyID, facilityID)
+}
+
 func (s *dashboardService) GetStockMovement(ctx context.Context, companyID uuid.UUID, days int) ([]StockMovementResponse, error) {
 	if days < 1 {
 		days = 7

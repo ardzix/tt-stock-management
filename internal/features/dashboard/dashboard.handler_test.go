@@ -25,6 +25,14 @@ func (m *MockDashboardService) GetOverview(ctx context.Context, companyID uuid.U
 	return args.Get(0).(*DashboardOverviewResponse), args.Error(1)
 }
 
+func (m *MockDashboardService) GetOverviewByFacility(ctx context.Context, companyID uuid.UUID, facilityID uuid.UUID) (*DashboardOverviewResponse, error) {
+	args := m.Called(ctx, companyID, facilityID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*DashboardOverviewResponse), args.Error(1)
+}
+
 func (m *MockDashboardService) GetStockMovement(ctx context.Context, companyID uuid.UUID, days int) ([]StockMovementResponse, error) {
 	args := m.Called(ctx, companyID, days)
 	if args.Get(0) == nil {

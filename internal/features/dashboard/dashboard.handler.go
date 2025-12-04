@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
 )
 
 type DashboardHandler struct {
@@ -17,10 +18,12 @@ func NewDashboardHandler(service DashboardService) *DashboardHandler {
 
 // GetOverview godoc
 // @Summary Get dashboard overview
-// @Description Get overview statistics for the dashboard
+// @Description Get overview statistics for the dashboard. Optionally filter by facility using query parameter.
 // @Tags Dashboard
 // @Produce json
+// @Param facility_id query string false "Facility ID to filter metrics by specific facility"
 // @Success 200 {object} helper.Response{data=DashboardOverviewResponse}
+// @Failure 400 {object} helper.Response
 // @Failure 500 {object} helper.Response
 // @Security BearerAuth
 // @Router /api/v1/dashboard/overview [get]
@@ -30,7 +33,19 @@ func (h *DashboardHandler) GetOverview(c *fiber.Ctx) error {
 		return helper.SendUnauthorized(c, "Unauthorized")
 	}
 
-	result, err := h.service.GetOverview(c.Context(), companyID)
+	facilityIDParam := c.Query("facility_id", "")
+
+	var result *DashboardOverviewResponse
+	if facilityIDParam != "" {
+		facilityID, err := uuid.Parse(facilityIDParam)
+		if err != nil {
+			return helper.SendBadRequest(c, "Invalid facility_id")
+		}
+		result, err = h.service.GetOverviewByFacility(c.Context(), companyID, facilityID)
+	} else {
+		result, err = h.service.GetOverview(c.Context(), companyID)
+	}
+
 	if err != nil {
 		return helper.SendInternalServerError(c, err.Error())
 	}

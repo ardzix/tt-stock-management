@@ -98,18 +98,27 @@ func (r *stockRepository) ListTransactions(ctx context.Context, companyID uuid.U
 		query = query.Where("trx_date <= ?", req.DateTo)
 	}
 
-	if req.FacilityID != "" {
-		facilityID, _ := uuid.Parse(req.FacilityID)
-		query = query.Joins("JOIN stock_transaction_lines ON stock_transaction_lines.transaction_id = stock_transactions.id").
-			Where("stock_transaction_lines.facility_id = ?", facilityID).
-			Distinct("stock_transactions.id")
-	}
+	// Apply facility/SKU filters using subquery to avoid duplicate rows and DISTINCT/ORDER BY issues
+	if req.FacilityID != "" || req.SKUID != "" {
+		sub := r.db.WithContext(ctx).
+			Table("stock_transaction_lines stl").
+			Select("DISTINCT stl.transaction_id").
+			Joins("JOIN stock_transactions st ON st.id = stl.transaction_id").
+			Where("st.company_id = ?", companyID)
 
-	if req.SKUID != "" {
-		skuID, _ := uuid.Parse(req.SKUID)
-		query = query.Joins("JOIN stock_transaction_lines ON stock_transaction_lines.transaction_id = stock_transactions.id").
-			Where("stock_transaction_lines.sku_id = ?", skuID).
-			Distinct("stock_transactions.id")
+		if req.FacilityID != "" {
+			if facilityID, err := uuid.Parse(req.FacilityID); err == nil {
+				sub = sub.Where("stl.facility_id = ?", facilityID)
+			}
+		}
+
+		if req.SKUID != "" {
+			if skuID, err := uuid.Parse(req.SKUID); err == nil {
+				sub = sub.Where("stl.sku_id = ?", skuID)
+			}
+		}
+
+		query = query.Where("id IN (?)", sub)
 	}
 
 	if err := query.Count(&total).Error; err != nil {
@@ -124,12 +133,13 @@ func (r *stockRepository) ListTransactions(ctx context.Context, companyID uuid.U
 	}
 
 	offset := (req.Page - 1) * req.Limit
-	err := r.db.WithContext(ctx).
+
+	// Reuse the same filtered query for fetching data
+	err := query.
 		Preload("Lines.Facility").
 		Preload("Lines.SKU").
-		Where("company_id = ?", companyID).
 		Offset(offset).Limit(req.Limit).
-		Order("trx_date DESC, created_at DESC").
+		Order("stock_transactions.trx_date DESC, stock_transactions.created_at DESC").
 		Find(&transactions).Error
 
 	return transactions, total, err

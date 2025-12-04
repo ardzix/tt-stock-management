@@ -587,7 +587,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Get overview statistics for the dashboard",
+                "description": "Get overview statistics for the dashboard. Optionally filter by facility using query parameter.",
                 "produces": [
                     "application/json"
                 ],
@@ -595,6 +595,14 @@ const docTemplate = `{
                     "Dashboard"
                 ],
                 "summary": "Get dashboard overview",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Facility ID to filter metrics by specific facility",
+                        "name": "facility_id",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -612,6 +620,12 @@ const docTemplate = `{
                                     }
                                 }
                             ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
                         }
                     },
                     "500": {

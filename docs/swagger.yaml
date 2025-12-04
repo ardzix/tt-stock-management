@@ -1467,7 +1467,13 @@ paths:
       - Dashboard
   /api/v1/dashboard/overview:
     get:
-      description: Get overview statistics for the dashboard
+      description: Get overview statistics for the dashboard. Optionally filter by
+        facility using query parameter.
+      parameters:
+      - description: Facility ID to filter metrics by specific facility
+        in: query
+        name: facility_id
+        type: string
       produces:
       - application/json
       responses:
@@ -1480,6 +1486,10 @@ paths:
                 data:
                   $ref: '#/definitions/dashboard.DashboardOverviewResponse'
               type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/helper.Response'
         "500":
           description: Internal Server Error
           schema:
