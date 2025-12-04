@@ -214,7 +214,20 @@ func (s *stockService) ListTransactions(ctx context.Context, companyID uuid.UUID
 	}
 
 	responses := make([]StockTransactionResponse, 0, len(transactions))
+	var totalIn float64
+	var totalOut float64
+
 	for _, st := range transactions {
+		// accumulate totals based on transaction type and line quantities
+		for _, line := range st.Lines {
+			switch st.TrxType {
+			case model.TrxTypeIn, model.TrxTypeAdjustIn:
+				totalIn += line.Qty
+			case model.TrxTypeOut, model.TrxTypeAdjustOut:
+				totalOut += line.Qty
+			}
+		}
+
 		responses = append(responses, *ToStockTransactionResponse(&st))
 	}
 
@@ -224,11 +237,14 @@ func (s *stockService) ListTransactions(ctx context.Context, companyID uuid.UUID
 	}
 
 	return &ListStockTransactionResponse{
-		Data:       responses,
-		Total:      total,
-		Page:       req.Page,
-		Limit:      req.Limit,
-		TotalPages: totalPages,
+		Data:             responses,
+		Total:            total,
+		Page:             req.Page,
+		Limit:            req.Limit,
+		TotalPages:       totalPages,
+		TotalIn:          totalIn,
+		TotalOut:         totalOut,
+		TotalInHandStock: totalIn - totalOut,
 	}, nil
 }
 

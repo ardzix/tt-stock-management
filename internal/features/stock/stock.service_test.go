@@ -293,6 +293,8 @@ func TestStockService_ListTransactions(t *testing.T) {
 		setupMock     func(*MockStockRepository)
 		expectedError string
 		expectedTotal int64
+		expectedIn    float64
+		expectedOut   float64
 	}{
 		{
 			name:      "success list transactions",
@@ -304,17 +306,32 @@ func TestStockService_ListTransactions(t *testing.T) {
 			setupMock: func(m *MockStockRepository) {
 				transactions := []model.StockTransaction{
 					{
-						ID:       uuid.New(),
+						ID:        uuid.New(),
 						CompanyID: companyID,
-						TrxNo:    "IN-20240101-12345",
-						TrxType:  model.TrxTypeIn,
-						TrxDate:  time.Now(),
+						TrxNo:     "IN-20240101-12345",
+						TrxType:   model.TrxTypeIn,
+						TrxDate:   time.Now(),
+						Lines: []model.StockTransactionLine{
+							{Qty: 100},
+						},
+					},
+					{
+						ID:        uuid.New(),
+						CompanyID: companyID,
+						TrxNo:     "OUT-20240101-12346",
+						TrxType:   model.TrxTypeOut,
+						TrxDate:   time.Now(),
+						Lines: []model.StockTransactionLine{
+							{Qty: 40},
+						},
 					},
 				}
-				m.On("ListTransactions", mock.Anything, companyID, mock.Anything).Return(transactions, int64(1), nil)
+				m.On("ListTransactions", mock.Anything, companyID, mock.Anything).Return(transactions, int64(2), nil)
 			},
 			expectedError: "",
-			expectedTotal: 1,
+			expectedTotal: 2,
+			expectedIn:    100,
+			expectedOut:   40,
 		},
 		{
 			name:      "error from repository",
@@ -328,6 +345,8 @@ func TestStockService_ListTransactions(t *testing.T) {
 			},
 			expectedError: "assert.AnError general error for testing",
 			expectedTotal: 0,
+			expectedIn:    0,
+			expectedOut:   0,
 		},
 	}
 
@@ -341,7 +360,7 @@ func TestStockService_ListTransactions(t *testing.T) {
 			service := NewStockService(mockRepo, mockFacilitySKURepo, mockVehicleRepo)
 			result, err := service.ListTransactions(context.Background(), tt.companyID, tt.req)
 
-			if tt.expectedError != "" {
+				if tt.expectedError != "" {
 				assert.Error(t, err)
 				assert.Contains(t, err.Error(), tt.expectedError)
 				assert.Nil(t, result)
@@ -349,6 +368,9 @@ func TestStockService_ListTransactions(t *testing.T) {
 				assert.NoError(t, err)
 				assert.NotNil(t, result)
 				assert.Equal(t, tt.expectedTotal, result.Total)
+					assert.InDelta(t, tt.expectedIn, result.TotalIn, 0.0001)
+					assert.InDelta(t, tt.expectedOut, result.TotalOut, 0.0001)
+					assert.InDelta(t, tt.expectedIn-tt.expectedOut, result.TotalInHandStock, 0.0001)
 			}
 
 			mockRepo.AssertExpectations(t)
