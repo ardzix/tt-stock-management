@@ -35,13 +35,27 @@ func NewAuthService() IService {
 	}
 }
 
-func (service *AuthService) generateToken(user *model.User, tokenType string) (string, error) {
+func (service *AuthService) generateToken(user *model.User, userCompany *model.UserCompany, tokenType string) (string, error) {
 	claims := jwt.MapClaims{
-		"user_id": user.ID.String(),
-		"email":   user.Email,
-		"role_id": user.RoleID,
-		"exp":     time.Now().Add(time.Hour * 24).Unix(), // 24 hour expiration
-		"iat":     time.Now().Unix(),
+		"user_id":      user.ID.String(),
+		"email":        user.Email,
+		"is_superadmin": user.IsSuperadmin,
+		"exp":          time.Now().Add(time.Hour * 24).Unix(), // 24 hour expiration
+		"iat":          time.Now().Unix(),
+	}
+
+	// Add role and company info if userCompany is provided
+	if userCompany != nil {
+		claims["company_id"] = userCompany.CompanyID.String()
+		claims["role_id"] = userCompany.RoleID.String()
+		
+		// Load role and company if not already loaded
+		if userCompany.Role != nil {
+			claims["role_name"] = userCompany.Role.Name
+		}
+		if userCompany.Company != nil {
+			claims["company_name"] = userCompany.Company.Name
+		}
 	}
 
 	if tokenType == "refresh" {
@@ -250,7 +264,7 @@ func (service *AuthService) RefreshToken(ctx context.Context, request *RefreshTo
 		return nil, err
 	}
 
-	// Get user's default company
+	// Get user's default company with role and company info
 	userCompanyRepo := userCompanyFeature.NewUserCompanyRepository()
 	defaultCompany, err := userCompanyRepo.FindDefaultByUser(ctx, user.ID)
 	if err != nil {
@@ -262,14 +276,22 @@ func (service *AuthService) RefreshToken(ctx context.Context, request *RefreshTo
 		defaultCompany = &userCompanies[0]
 	}
 
+	// Load role and company info for token
+	db := config.GetDBConnection()
+	if defaultCompany.Role == nil || defaultCompany.Company == nil {
+		if err := db.Preload("Role").Preload("Company").First(defaultCompany, "id = ?", defaultCompany.ID).Error; err != nil {
+			return nil, errors.New("failed to load role or company info")
+		}
+	}
+
 	// Generate new access token
-	accessToken, err := service.generateToken(user, "access")
+	accessToken, err := service.generateToken(user, defaultCompany, "access")
 	if err != nil {
 		return nil, err
 	}
 
 	// Generate new refresh token
-	refreshToken, err := service.generateToken(user, "refresh")
+	refreshToken, err := service.generateToken(user, defaultCompany, "refresh")
 	if err != nil {
 		return nil, err
 	}
@@ -301,7 +323,7 @@ func (service *AuthService) Login(ctx context.Context, request *LoginRequest) (*
 		return nil, errors.New("invalid email or password")
 	}
 
-	// Get user's default company
+	// Get user's default company with role and company info
 	userCompanyRepo := userCompanyFeature.NewUserCompanyRepository()
 	defaultCompany, err := userCompanyRepo.FindDefaultByUser(ctx, user.ID)
 	if err != nil {
@@ -319,14 +341,22 @@ func (service *AuthService) Login(ctx context.Context, request *LoginRequest) (*
 		defaultCompany = &userCompanies[0]
 	}
 
+	// Load role and company info for token
+	db := config.GetDBConnection()
+	if defaultCompany.Role == nil || defaultCompany.Company == nil {
+		if err := db.Preload("Role").Preload("Company").First(defaultCompany, "id = ?", defaultCompany.ID).Error; err != nil {
+			return nil, errors.New("failed to load role or company info")
+		}
+	}
+
 	// Generate access token
-	accessToken, err := service.generateToken(user, "access")
+	accessToken, err := service.generateToken(user, defaultCompany, "access")
 	if err != nil {
 		return nil, err
 	}
 
 	// Generate refresh token
-	refreshToken, err := service.generateToken(user, "refresh")
+	refreshToken, err := service.generateToken(user, defaultCompany, "refresh")
 	if err != nil {
 		return nil, err
 	}
