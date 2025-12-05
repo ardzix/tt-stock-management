@@ -27,6 +27,33 @@ type SuperadminRepository interface {
 	AssignUserToCompany(ctx context.Context, userCompany *model.UserCompany) error
 	GetUserCompanies(ctx context.Context, userID uuid.UUID) ([]*model.UserCompany, error)
 	RemoveUserFromCompany(ctx context.Context, userID, companyID uuid.UUID) error
+
+	// Dashboard
+	GetDashboard(ctx context.Context, req *DashboardRequest) (*DashboardData, error)
+}
+
+type DashboardData struct {
+	TotalCompanies      int64
+	TotalUsers          int64
+	DailyTransactions   []DailyTransactionRow
+	CompanyTransactions []CompanyTransactionRow
+}
+
+type DailyTransactionRow struct {
+	CompanyID   uuid.UUID
+	CompanyName string
+	Date        string
+	Count       int64
+}
+
+type CompanyTransactionRow struct {
+	CompanyID   uuid.UUID
+	CompanyName string
+	TotalIn     int64
+	TotalOut    int64
+	TotalAdjust int64
+	TotalInQty  float64
+	TotalOutQty float64
 }
 
 type SuperadminService interface {
@@ -48,5 +75,8 @@ type SuperadminService interface {
 	AssignUserToCompany(ctx context.Context, req *AssignUserRequest) error
 	RemoveUserFromCompany(ctx context.Context, userID, companyID uuid.UUID) error
 	GetUserCompanies(ctx context.Context, userID uuid.UUID) (*UserCompaniesResponse, error)
+
+	// Dashboard
+	GetDashboard(ctx context.Context, req *DashboardRequest) (*DashboardResponse, error)
 }
 

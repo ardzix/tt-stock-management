@@ -3,6 +3,7 @@ package superadmin
 import (
 	"StockManagementServer/internal/model"
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -165,5 +166,113 @@ func (r *superadminRepository) GetUserCompanies(ctx context.Context, userID uuid
 func (r *superadminRepository) RemoveUserFromCompany(ctx context.Context, userID, companyID uuid.UUID) error {
 	return r.db.WithContext(ctx).
 		Delete(&model.UserCompany{}, "user_id = ? AND company_id = ?", userID, companyID).Error
+}
+
+// Dashboard
+func (r *superadminRepository) GetDashboard(ctx context.Context, req *DashboardRequest) (*DashboardData, error) {
+	data := &DashboardData{}
+
+	// Parse company_id if provided
+	var companyID uuid.UUID
+	if req.CompanyID != "" {
+		var err error
+		companyID, err = uuid.Parse(req.CompanyID)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	// Total companies (filter by company_id if provided)
+	companyQuery := r.db.WithContext(ctx).Model(&model.Company{})
+	if req.CompanyID != "" {
+		companyQuery = companyQuery.Where("id = ?", companyID)
+	}
+	if err := companyQuery.Count(&data.TotalCompanies).Error; err != nil {
+		return nil, err
+	}
+
+	// Total users (if company_id is provided, count users in that company)
+	userQuery := r.db.WithContext(ctx).Model(&model.User{})
+	if req.CompanyID != "" {
+		userQuery = userQuery.
+			Joins("INNER JOIN user_companies ON user_companies.user_id = users.id").
+			Where("user_companies.company_id = ? AND user_companies.deleted_at IS NULL", companyID)
+	}
+	if err := userQuery.Count(&data.TotalUsers).Error; err != nil {
+		return nil, err
+	}
+
+	// Build date range filter
+	var dateFrom, dateTo string
+	if req.DateFrom != "" {
+		dateFrom = req.DateFrom
+	} else {
+		// Default to today if no date_from provided
+		dateFrom = time.Now().Format("2006-01-02")
+	}
+	if req.DateTo != "" {
+		dateTo = req.DateTo
+	} else {
+		// Default to today if no date_to provided
+		dateTo = time.Now().Format("2006-01-02")
+	}
+
+	// Daily transactions per company (with date range and company filter)
+	var dailyTxns []DailyTransactionRow
+	query := `
+		SELECT 
+			c.id as company_id,
+			c.name as company_name,
+			DATE(st.trx_date) as date,
+			COUNT(DISTINCT st.id) as count
+		FROM stock_transactions st
+		JOIN companies c ON c.id = st.company_id
+		WHERE DATE(st.trx_date) >= ? AND DATE(st.trx_date) <= ?
+	`
+	args := []interface{}{dateFrom, dateTo}
+	if req.CompanyID != "" {
+		query += ` AND c.id = ?`
+		args = append(args, companyID)
+	}
+	query += `
+		GROUP BY c.id, c.name, DATE(st.trx_date)
+		ORDER BY c.name, date DESC
+	`
+	if err := r.db.WithContext(ctx).Raw(query, args...).Scan(&dailyTxns).Error; err != nil {
+		return nil, err
+	}
+	data.DailyTransactions = dailyTxns
+
+	// Company transaction summary (aggregated by type, with date range and company filter)
+	var companyTxns []CompanyTransactionRow
+	query = `
+		SELECT 
+			c.id as company_id,
+			c.name as company_name,
+			COUNT(DISTINCT CASE WHEN st.trx_type = 'IN' THEN st.id END) as total_in,
+			COUNT(DISTINCT CASE WHEN st.trx_type = 'OUT' THEN st.id END) as total_out,
+			COUNT(DISTINCT CASE WHEN st.trx_type LIKE 'ADJUST%' THEN st.id END) as total_adjust,
+			COALESCE(SUM(CASE WHEN st.trx_type IN ('IN', 'ADJUST_IN') THEN stl.qty ELSE 0 END), 0) as total_in_qty,
+			COALESCE(SUM(CASE WHEN st.trx_type IN ('OUT', 'ADJUST_OUT') THEN stl.qty ELSE 0 END), 0) as total_out_qty
+		FROM companies c
+		LEFT JOIN stock_transactions st ON st.company_id = c.id
+		LEFT JOIN stock_transaction_lines stl ON stl.transaction_id = st.id
+		WHERE (st.id IS NULL OR (DATE(st.trx_date) >= ? AND DATE(st.trx_date) <= ?))
+	`
+	args = []interface{}{dateFrom, dateTo}
+	if req.CompanyID != "" {
+		query += ` AND c.id = ?`
+		args = append(args, companyID)
+	}
+	query += `
+		GROUP BY c.id, c.name
+		ORDER BY c.name
+	`
+	if err := r.db.WithContext(ctx).Raw(query, args...).Scan(&companyTxns).Error; err != nil {
+		return nil, err
+	}
+	data.CompanyTransactions = companyTxns
+
+	return data, nil
 }
 

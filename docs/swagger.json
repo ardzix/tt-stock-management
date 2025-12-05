@@ -2896,6 +2896,84 @@
                 }
             }
         },
+        "/api/v1/superadmin/dashboard": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Get analytics data including total companies, total users, daily transactions per company, and aggregated transactions by company",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Superadmin"
+                ],
+                "summary": "Get superadmin dashboard analytics (Superadmin only)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "date",
+                        "description": "Start date (YYYY-MM-DD)",
+                        "name": "date_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "format": "date",
+                        "description": "End date (YYYY-MM-DD)",
+                        "name": "date_to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Filter by company ID",
+                        "name": "company_id",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/superadmin.DashboardResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/superadmin/users": {
             "get": {
                 "security": [
@@ -5308,6 +5386,37 @@
                 }
             }
         },
+        "superadmin.CompanyTransactionSummary": {
+            "type": "object",
+            "properties": {
+                "company_id": {
+                    "type": "string"
+                },
+                "company_name": {
+                    "type": "string"
+                },
+                "total_adjust": {
+                    "description": "Count of ADJUST_IN + ADJUST_OUT transactions",
+                    "type": "integer"
+                },
+                "total_in": {
+                    "description": "Count of IN transactions",
+                    "type": "integer"
+                },
+                "total_in_qty": {
+                    "description": "Sum of quantities for IN + ADJUST_IN",
+                    "type": "number"
+                },
+                "total_out": {
+                    "description": "Count of OUT transactions",
+                    "type": "integer"
+                },
+                "total_out_qty": {
+                    "description": "Sum of quantities for OUT + ADJUST_OUT",
+                    "type": "number"
+                }
+            }
+        },
         "superadmin.CompanyUserResponse": {
             "type": "object",
             "properties": {
@@ -5355,6 +5464,10 @@
                 "name": {
                     "type": "string"
                 },
+                "owner_email": {
+                    "description": "Optional: email of user to assign as Admin",
+                    "type": "string"
+                },
                 "pic_name": {
                     "type": "string"
                 }
@@ -5384,6 +5497,47 @@
                 "password": {
                     "type": "string",
                     "minLength": 8
+                }
+            }
+        },
+        "superadmin.DailyTransactionByCompany": {
+            "type": "object",
+            "properties": {
+                "company_id": {
+                    "type": "string"
+                },
+                "company_name": {
+                    "type": "string"
+                },
+                "count": {
+                    "type": "integer"
+                },
+                "date": {
+                    "description": "YYYY-MM-DD",
+                    "type": "string"
+                }
+            }
+        },
+        "superadmin.DashboardResponse": {
+            "type": "object",
+            "properties": {
+                "company_transactions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/superadmin.CompanyTransactionSummary"
+                    }
+                },
+                "daily_transactions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/superadmin.DailyTransactionByCompany"
+                    }
+                },
+                "total_companies": {
+                    "type": "integer"
+                },
+                "total_users": {
+                    "type": "integer"
                 }
             }
         },

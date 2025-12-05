@@ -89,6 +89,31 @@ type UserCompaniesResponse struct {
 	Companies []UserCompanyAssignment `json:"companies"`
 }
 
+// Dashboard responses
+type DashboardResponse struct {
+	TotalCompanies    int64                    `json:"total_companies"`
+	TotalUsers        int64                    `json:"total_users"`
+	DailyTransactions []DailyTransactionByCompany `json:"daily_transactions"`
+	CompanyTransactions []CompanyTransactionSummary `json:"company_transactions"`
+}
+
+type DailyTransactionByCompany struct {
+	CompanyID   uuid.UUID `json:"company_id"`
+	CompanyName string    `json:"company_name"`
+	Date        string    `json:"date"` // YYYY-MM-DD
+	Count       int64     `json:"count"`
+}
+
+type CompanyTransactionSummary struct {
+	CompanyID   uuid.UUID `json:"company_id"`
+	CompanyName string    `json:"company_name"`
+	TotalIn     int64     `json:"total_in"`      // Count of IN transactions
+	TotalOut    int64     `json:"total_out"`     // Count of OUT transactions
+	TotalAdjust int64     `json:"total_adjust"`  // Count of ADJUST_IN + ADJUST_OUT transactions
+	TotalInQty  float64   `json:"total_in_qty"`  // Sum of quantities for IN + ADJUST_IN
+	TotalOutQty float64   `json:"total_out_qty"` // Sum of quantities for OUT + ADJUST_OUT
+}
+
 // Helper functions
 func ToUserSummaryResponse(u *model.User) UserSummaryResponse {
 	return UserSummaryResponse{

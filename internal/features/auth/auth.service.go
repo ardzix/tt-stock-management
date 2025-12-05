@@ -110,14 +110,14 @@ func (service *AuthService) Register(request *RegisterRequest) (*RegisterRespons
 			return nil, err
 		}
 
-		// Get Owner role for the new company
+		// Get Admin role for the new company
 		roleRepository := roleFeature.NewRoleRepository()
-		ownerRole := &model.Role{}
-		if err := roleRepository.FindByNameAndCompany("Owner", companyID, ownerRole); err != nil {
+		adminRole := &model.Role{}
+		if err := roleRepository.FindByNameAndCompany("Admin", companyID, adminRole); err != nil {
 			helper.Rollback(tx)
 			return nil, err
 		}
-		roleID = ownerRole.ID
+		roleID = adminRole.ID
 	}
 	// If CompanyData is nil, user will be created without company
 	// They need to be invited to a company first

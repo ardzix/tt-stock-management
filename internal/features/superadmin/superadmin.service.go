@@ -1,6 +1,8 @@
 package superadmin
 
 import (
+	"StockManagementServer/internal/config"
+	roleFeature "StockManagementServer/internal/features/role"
 	"StockManagementServer/internal/model"
 	"StockManagementServer/pkg/helper"
 	"context"
@@ -8,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
 )
 
 type superadminService struct {
@@ -208,8 +211,65 @@ func (s *superadminService) CreateCompany(ctx context.Context, req *CreateCompan
 		return nil, err
 	}
 
-	// New company has no users yet
-	return ToCompanyDetailResponse(company, []*model.User{}), nil
+	// Seed default roles for the new company (Admin, Management)
+	if err := roleFeature.SeedRolesForCompany(company.ID); err != nil {
+		return nil, errors.New("failed to seed roles for company")
+	}
+
+	// If owner_email is provided, assign user as Admin
+	if req.OwnerEmail != "" {
+		// Find user by email
+		var ownerUser model.User
+		db := config.GetDBConnection()
+		if err := db.Where("email = ?", req.OwnerEmail).First(&ownerUser).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				// User doesn't exist, skip assignment
+				// Superadmin can assign later via AssignUserToCompany
+			} else {
+				return nil, errors.New("failed to find owner user")
+			}
+		} else {
+			// User exists, get Admin role and assign
+			var adminRole model.Role
+			if err := db.Where("company_id = ? AND LOWER(name) = ?", company.ID, "admin").First(&adminRole).Error; err != nil {
+				return nil, errors.New("failed to find Admin role")
+			}
+
+			// Check if user_company entry already exists
+			var existingUserCompany model.UserCompany
+			if err := db.Where("user_id = ? AND company_id = ?", ownerUser.ID, company.ID).First(&existingUserCompany).Error; err != nil {
+				if errors.Is(err, gorm.ErrRecordNotFound) {
+					// Create user_company entry
+					userCompany := &model.UserCompany{
+						UserID:    ownerUser.ID,
+						CompanyID: company.ID,
+						RoleID:    adminRole.ID,
+						IsDefault: true,
+					}
+					if err := db.Create(userCompany).Error; err != nil {
+						return nil, errors.New("failed to assign owner to company")
+					}
+				} else {
+					return nil, errors.New("failed to check user company assignment")
+				}
+			} else {
+				// Update existing entry
+				existingUserCompany.RoleID = adminRole.ID
+				existingUserCompany.IsDefault = true
+				if err := db.Save(&existingUserCompany).Error; err != nil {
+					return nil, errors.New("failed to update owner assignment")
+				}
+			}
+		}
+	}
+
+	// Get users associated with this company
+	users, err := s.repo.GetUsersByCompanyID(ctx, company.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	return ToCompanyDetailResponse(company, users), nil
 }
 
 func (s *superadminService) UpdateCompany(ctx context.Context, id uuid.UUID, req *UpdateCompanyRequest) (*CompanyDetailResponse, error) {
@@ -308,6 +368,44 @@ func (s *superadminService) GetUserCompanies(ctx context.Context, userID uuid.UU
 	return &UserCompaniesResponse{
 		UserID:    userID,
 		Companies: companies,
+	}, nil
+}
+
+func (s *superadminService) GetDashboard(ctx context.Context, req *DashboardRequest) (*DashboardResponse, error) {
+	data, err := s.repo.GetDashboard(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+
+	// Convert repository data to response
+	dailyTxns := make([]DailyTransactionByCompany, 0, len(data.DailyTransactions))
+	for _, dt := range data.DailyTransactions {
+		dailyTxns = append(dailyTxns, DailyTransactionByCompany{
+			CompanyID:   dt.CompanyID,
+			CompanyName: dt.CompanyName,
+			Date:        dt.Date,
+			Count:       dt.Count,
+		})
+	}
+
+	companyTxns := make([]CompanyTransactionSummary, 0, len(data.CompanyTransactions))
+	for _, ct := range data.CompanyTransactions {
+		companyTxns = append(companyTxns, CompanyTransactionSummary{
+			CompanyID:   ct.CompanyID,
+			CompanyName: ct.CompanyName,
+			TotalIn:     ct.TotalIn,
+			TotalOut:    ct.TotalOut,
+			TotalAdjust: ct.TotalAdjust,
+			TotalInQty:  ct.TotalInQty,
+			TotalOutQty: ct.TotalOutQty,
+		})
+	}
+
+	return &DashboardResponse{
+		TotalCompanies:     data.TotalCompanies,
+		TotalUsers:         data.TotalUsers,
+		DailyTransactions: dailyTxns,
+		CompanyTransactions: companyTxns,
 	}, nil
 }
 

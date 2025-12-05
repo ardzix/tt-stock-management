@@ -834,6 +834,28 @@ definitions:
       name:
         type: string
     type: object
+  superadmin.CompanyTransactionSummary:
+    properties:
+      company_id:
+        type: string
+      company_name:
+        type: string
+      total_adjust:
+        description: Count of ADJUST_IN + ADJUST_OUT transactions
+        type: integer
+      total_in:
+        description: Count of IN transactions
+        type: integer
+      total_in_qty:
+        description: Sum of quantities for IN + ADJUST_IN
+        type: number
+      total_out:
+        description: Count of OUT transactions
+        type: integer
+      total_out_qty:
+        description: Sum of quantities for OUT + ADJUST_OUT
+        type: number
+    type: object
   superadmin.CompanyUserResponse:
     properties:
       email:
@@ -863,6 +885,9 @@ definitions:
         type: string
       name:
         type: string
+      owner_email:
+        description: 'Optional: email of user to assign as Admin'
+        type: string
       pic_name:
         type: string
     required:
@@ -886,6 +911,33 @@ definitions:
     - first_name
     - last_name
     - password
+    type: object
+  superadmin.DailyTransactionByCompany:
+    properties:
+      company_id:
+        type: string
+      company_name:
+        type: string
+      count:
+        type: integer
+      date:
+        description: YYYY-MM-DD
+        type: string
+    type: object
+  superadmin.DashboardResponse:
+    properties:
+      company_transactions:
+        items:
+          $ref: '#/definitions/superadmin.CompanyTransactionSummary'
+        type: array
+      daily_transactions:
+        items:
+          $ref: '#/definitions/superadmin.DailyTransactionByCompany'
+        type: array
+      total_companies:
+        type: integer
+      total_users:
+        type: integer
     type: object
   superadmin.ListCompaniesResponse:
     properties:
@@ -2904,6 +2956,55 @@ paths:
       security:
       - BearerAuth: []
       summary: Update a company (Superadmin only)
+      tags:
+      - Superadmin
+  /api/v1/superadmin/dashboard:
+    get:
+      description: Get analytics data including total companies, total users, daily
+        transactions per company, and aggregated transactions by company
+      parameters:
+      - description: Start date (YYYY-MM-DD)
+        format: date
+        in: query
+        name: date_from
+        type: string
+      - description: End date (YYYY-MM-DD)
+        format: date
+        in: query
+        name: date_to
+        type: string
+      - description: Filter by company ID
+        format: uuid
+        in: query
+        name: company_id
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/superadmin.DashboardResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Get superadmin dashboard analytics (Superadmin only)
       tags:
       - Superadmin
   /api/v1/superadmin/users:

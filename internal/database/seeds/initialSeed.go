@@ -1,6 +1,7 @@
 package database
 
 import (
+	roleFeature "StockManagementServer/internal/features/role"
 	"StockManagementServer/internal/features/permission"
 	"StockManagementServer/internal/model"
 	"errors"
@@ -24,22 +25,21 @@ func init() {
 			}
 			tx.FirstOrCreate(&company)
 
-			// Generate Role
-			role := model.Role{
-				Name:      "Super Admin",
-				CompanyID: company.ID,
-			}
-			tx.FirstOrCreate(&role)
+			// Note: Role-based authorization is used instead of permission-based
+			// Roles are seeded per company via role.SeedRolesForCompany
+			// No need to assign permissions to roles here
 
-			// Attach Permission to role
-			rootPermission := []model.Permission{}
-			tx.Where("permissions.group IN (?)", []string{"Companies", "Roles", "Users", "Auth", "Permissions"}).Find(&rootPermission)
-			for _, rp := range rootPermission {
-				lookup := model.RolePermission{}
-				err := tx.Where("role_id = ? and permission_id = ?", role.ID, rp.ID).First(&lookup).Error
-				if errors.Is(err, gorm.ErrRecordNotFound) {
-					tx.Create(&model.RolePermission{RoleID: role.ID, PermissionID: rp.ID})
-				}
+			// Seed roles for company (Admin, Management)
+			if err := roleFeature.SeedRolesForCompany(company.ID); err != nil {
+				log.Printf("❌ Failed to seed roles: %v", err)
+				return err
+			}
+
+			// Get Admin role for the company
+			var adminRole model.Role
+			if err := tx.Where("company_id = ? AND LOWER(name) = ?", company.ID, "admin").First(&adminRole).Error; err != nil {
+				log.Printf("❌ Failed to find Admin role: %v", err)
+				return err
 			}
 
 			// Generate User
@@ -49,11 +49,31 @@ func init() {
 				FirstName: "Admin",
 				LastName:  "Master",
 				Password:  string(pw),
-				RoleID:    role.ID,
+				RoleID:    adminRole.ID,
 				CompanyID: company.ID,
 			}
 
 			tx.FirstOrCreate(&user)
+
+			// Create user_company entry
+			var userCompany model.UserCompany
+			if err := tx.Where("user_id = ? AND company_id = ?", user.ID, company.ID).First(&userCompany).Error; err != nil {
+				if errors.Is(err, gorm.ErrRecordNotFound) {
+					userCompany = model.UserCompany{
+						UserID:    user.ID,
+						CompanyID: company.ID,
+						RoleID:    adminRole.ID,
+						IsDefault: true,
+					}
+					if err := tx.Create(&userCompany).Error; err != nil {
+						log.Printf("❌ Failed to create user_company: %v", err)
+						return err
+					}
+				} else {
+					log.Printf("❌ Error checking user_company: %v", err)
+					return err
+				}
+			}
 
 			log.Println("✅ Initial Seeder, seeded successfully")
 			return nil

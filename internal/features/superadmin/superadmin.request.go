@@ -31,11 +31,12 @@ type ListCompaniesRequest struct {
 }
 
 type CreateCompanyRequest struct {
-	Name    string `json:"name" validate:"required"`
-	PICName string `json:"pic_name"`
-	Address string `json:"address"`
-	Email   string `json:"email" validate:"omitempty,email"`
-	Logo    string `json:"logo"`
+	Name      string `json:"name" validate:"required"`
+	PICName   string `json:"pic_name"`
+	Address   string `json:"address"`
+	Email     string `json:"email" validate:"omitempty,email"`
+	Logo      string `json:"logo"`
+	OwnerEmail string `json:"owner_email" validate:"omitempty,email"` // Optional: email of user to assign as Admin
 }
 
 type UpdateCompanyRequest struct {
@@ -52,5 +53,12 @@ type AssignUserRequest struct {
 	CompanyID string `json:"company_id" validate:"required,uuid"`
 	RoleID    string `json:"role_id" validate:"required,uuid"`
 	IsDefault bool   `json:"is_default"`
+}
+
+// Dashboard request
+type DashboardRequest struct {
+	DateFrom  string `query:"date_from"`  // Format: YYYY-MM-DD (optional)
+	DateTo    string `query:"date_to"`    // Format: YYYY-MM-DD (optional)
+	CompanyID string `query:"company_id"` // UUID (optional)
 }
 

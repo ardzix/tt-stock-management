@@ -149,3 +149,98 @@ func SuperadminMiddleware(ctx *fiber.Ctx) error {
 
 	return ctx.Next()
 }
+
+// CompanyRoleMiddleware checks if the user has proper role in the company
+// This middleware must be called after AuthMiddleware
+// Blocks superadmin from accessing company endpoints
+// Allows Admin (full access) and Management (read-only)
+func CompanyRoleMiddleware(ctx *fiber.Ctx) error {
+	user, ok := ctx.Locals("user").(model.User)
+	if !ok {
+		return ctx.Status(fiber.StatusUnauthorized).JSON(helper.Response{
+			Code:    fiber.StatusUnauthorized,
+			Success: false,
+			Message: "Unauthorized: user not found in context",
+		})
+	}
+
+	// Block superadmin from accessing company endpoints
+	if user.IsSuperadmin {
+		return ctx.Status(fiber.StatusForbidden).JSON(helper.Response{
+			Code:    fiber.StatusForbidden,
+			Success: false,
+			Message: "Forbidden: superadmin cannot access company endpoints",
+		})
+	}
+
+	// Get company_id from context (set by AuthMiddleware)
+	companyID, ok := ctx.Locals("company_id").(uuid.UUID)
+	if !ok || companyID == (uuid.UUID{}) {
+		return ctx.Status(fiber.StatusForbidden).JSON(helper.Response{
+			Code:    fiber.StatusForbidden,
+			Success: false,
+			Message: "Forbidden: no active company",
+		})
+	}
+
+	// Get user's role in this company
+	db := config.GetDBConnection()
+	var userCompany model.UserCompany
+	err := db.Where("user_id = ? AND company_id = ?", user.ID, companyID).
+		Preload("Role").
+		First(&userCompany).Error
+
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return ctx.Status(fiber.StatusForbidden).JSON(helper.Response{
+				Code:    fiber.StatusForbidden,
+				Success: false,
+				Message: "Forbidden: you don't have access to this company",
+			})
+		}
+		helper.Exception(err)
+		return ctx.Status(fiber.StatusInternalServerError).JSON(helper.Response{
+			Code:    fiber.StatusInternalServerError,
+			Success: false,
+			Message: "Failed to check user role",
+		})
+	}
+
+	// Check role and HTTP method
+	if userCompany.Role == nil {
+		return ctx.Status(fiber.StatusForbidden).JSON(helper.Response{
+			Code:    fiber.StatusForbidden,
+			Success: false,
+			Message: "Forbidden: invalid role",
+		})
+	}
+
+	roleName := strings.ToLower(userCompany.Role.Name)
+	method := ctx.Method()
+
+	// Management role: only allow GET requests
+	if roleName == "management" {
+		if method != "GET" {
+			return ctx.Status(fiber.StatusForbidden).JSON(helper.Response{
+				Code:    fiber.StatusForbidden,
+				Success: false,
+				Message: "Forbidden: Management role can only read data",
+			})
+		}
+	}
+
+	// Admin role: allow all methods (GET, POST, PUT, DELETE)
+	if roleName != "admin" && roleName != "management" {
+		return ctx.Status(fiber.StatusForbidden).JSON(helper.Response{
+			Code:    fiber.StatusForbidden,
+			Success: false,
+			Message: "Forbidden: invalid role",
+		})
+	}
+
+	// Set role in context for potential use in handlers
+	ctx.Locals("user_role", roleName)
+	ctx.Locals("user_company", userCompany)
+
+	return ctx.Next()
+}

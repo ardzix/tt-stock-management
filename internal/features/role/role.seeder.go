@@ -14,9 +14,8 @@ import (
 )
 
 var defaultRoles = []string{
-	"Owner",
-	"Administrator",
-	"Operator",
+	"Admin",
+	"Management",
 }
 
 func SeedRolesForCompany(companyID uuid.UUID) error {

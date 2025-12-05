@@ -50,109 +50,24 @@ func RouteV1(r fiber.Router) {
 	authRoute.Get("/auth/session", auth.NewAuthHandler().GetSession)
 	authRoute.Put("/auth/password", auth.NewAuthHandler().UpdatePassword)
 
-	// User Company routes (multi-company management)
+	// User Company routes (multi-company management) - no role check needed
 	userCompanyHandler := user_company.NewUserCompanyHandler()
 	authRoute.Get("/user/companies", userCompanyHandler.GetMyCompanies)
 	authRoute.Post("/user/companies/switch", userCompanyHandler.SwitchCompany)
 
 	// Company Invitation routes
 	invitationHandler := company_invitation.NewCompanyInvitationHandler()
-	authRoute.Post("/invitations", invitationHandler.CreateInvitation)
+	// GET endpoints - accessible by all authenticated users (no role check)
 	authRoute.Get("/invitations", invitationHandler.GetCompanyInvitations)
 	authRoute.Get("/invitations/my", invitationHandler.GetMyInvitations)
+	// POST endpoints - require role check (Admin only, Management blocked by middleware)
 	authRoute.Post("/invitations/accept", invitationHandler.AcceptInvitation)
-	authRoute.Post("/invitations/:id/cancel", invitationHandler.CancelInvitation)
 
-	authRoute.Get("/users", user.NewUserHandler().Index)
-	authRoute.Get("/users/:id", user.NewUserHandler().Show)
-	authRoute.Post("/users", user.NewUserHandler().Store)
-	authRoute.Put("/users/:id", user.NewUserHandler().Update)
-	authRoute.Delete("/users/:id", user.NewUserHandler().Delete)
-
-	authRoute.Get("/permissions", permission.NewPermissionHandler().Index)
-	authRoute.Post("/permissions", permission.NewPermissionHandler().Store)
-
-	authRoute.Get("/roles/:id", role.NewRoleHandler().Show)
-	authRoute.Post("/roles", role.NewRoleHandler().Store)
-	authRoute.Put("/roles/:id", role.NewRoleHandler().Update)
-	authRoute.Delete("/roles/:id", role.NewRoleHandler().Delete)
-
-	authRoute.Get("/companies/:id", company.NewCompanyHandler().Show)
-	authRoute.Post("/companies", company.NewCompanyHandler().Store)
-	authRoute.Put("/companies/:id", company.NewCompanyHandler().Update)
-	authRoute.Delete("/companies/:id", company.NewCompanyHandler().Delete)
-
-	// Stock Management Routes
+	// Get DB connection for repositories
 	db := config.GetDBConnection()
 
-	// SKU routes
-	skuRepo := sku.NewSKURepository(db)
-	skuService := sku.NewSKUService(skuRepo)
-	skuHandler := sku.NewSKUHandler(skuService)
-	authRoute.Get("/skus", skuHandler.List)
-	authRoute.Get("/skus/:id", skuHandler.GetByID)
-	authRoute.Post("/skus", skuHandler.Create)
-	authRoute.Put("/skus/:id", skuHandler.Update)
-	authRoute.Delete("/skus/:id", skuHandler.Delete)
-
-	// Facility routes
-	facilityRepo := facility.NewFacilityRepository(db)
-	facilityService := facility.NewFacilityService(facilityRepo)
-	facilityHandler := facility.NewFacilityHandler(facilityService)
-	authRoute.Get("/facilities", facilityHandler.List)
-	authRoute.Get("/facilities/:id", facilityHandler.GetByID)
-	authRoute.Post("/facilities", facilityHandler.Create)
-	authRoute.Put("/facilities/:id", facilityHandler.Update)
-	authRoute.Delete("/facilities/:id", facilityHandler.Delete)
-
-	// Facility SKU routes
-	facilitySKURepo := facility_sku.NewFacilitySKURepository(db)
-	facilitySKUService := facility_sku.NewFacilitySKUService(facilitySKURepo)
-	facilitySKUHandler := facility_sku.NewFacilitySKUHandler(facilitySKUService)
-	authRoute.Get("/facilities/:facility_id/skus", facilitySKUHandler.ListByFacility)
-	authRoute.Post("/facilities/:facility_id/skus", facilitySKUHandler.AssignSKU)
-	authRoute.Put("/facilities/:facility_id/skus/:sku_id", facilitySKUHandler.UpdateThreshold)
-	authRoute.Delete("/facilities/:facility_id/skus/:sku_id", facilitySKUHandler.UnassignSKU)
-
-	// Vehicle routes
-	vehicleRepo := vehicle.NewVehicleRepository(db)
-	vehicleService := vehicle.NewVehicleService(vehicleRepo)
-	vehicleHandler := vehicle.NewVehicleHandler(vehicleService)
-	authRoute.Get("/vehicles", vehicleHandler.ListVehicles)
-	authRoute.Get("/vehicles/:id", vehicleHandler.GetVehicle)
-	authRoute.Post("/vehicles", vehicleHandler.CreateVehicle)
-	authRoute.Put("/vehicles/:id", vehicleHandler.UpdateVehicle)
-	authRoute.Delete("/vehicles/:id", vehicleHandler.DeleteVehicle)
-	authRoute.Get("/facilities/:facility_id/vehicles", vehicleHandler.ListVehiclesByFacility)
-
-	// Stock Transaction routes
-	stockRepo := stock.NewStockRepository(db)
-	stockService := stock.NewStockService(stockRepo, facilitySKURepo, vehicleRepo)
-	stockHandler := stock.NewStockHandler(stockService)
-	authRoute.Get("/stock/transactions", stockHandler.ListTransactions)
-	authRoute.Get("/stock/transactions/:id", stockHandler.GetTransactionByID)
-	authRoute.Post("/stock/transactions", stockHandler.CreateTransaction)
-	authRoute.Get("/stock/on-hand", stockHandler.ListOnHandStock)
-
-	// Dashboard routes
-	dashboardRepo := dashboard.NewDashboardRepository(db)
-	dashboardService := dashboard.NewDashboardService(dashboardRepo)
-	dashboardHandler := dashboard.NewDashboardHandler(dashboardService)
-	authRoute.Get("/dashboard/overview", dashboardHandler.GetOverview)
-	authRoute.Get("/dashboard/stock-movement", dashboardHandler.GetStockMovement)
-	authRoute.Get("/dashboard/top-inbound", dashboardHandler.GetTopInboundProducts)
-	authRoute.Get("/dashboard/top-outbound", dashboardHandler.GetTopOutboundProducts)
-	authRoute.Get("/dashboard/facility-stock", dashboardHandler.GetFacilityStock)
-	authRoute.Get("/dashboard/stock-distribution", dashboardHandler.GetStockDistribution)
-	authRoute.Get("/dashboard/top-moving-skus", dashboardHandler.GetTopMovingSKUs)
-
-	// Import routes
-	importService := importdata.NewImportService(db)
-	importHandler := importdata.NewImportHandler(importService)
-	authRoute.Post("/import/sku-facility-sku", importHandler.ImportSKUAndFacilitySKU)
-	authRoute.Post("/import/stock-adjustment", importHandler.ImportStockAdjustment)
-
 	// Superadmin routes - require both AuthMiddleware and SuperadminMiddleware
+	// IMPORTANT: Register superadmin routes BEFORE company routes to avoid route conflicts
 	superadminRoute := authRoute.Group("/superadmin", middleware.SuperadminMiddleware)
 	superadminRepo := superadmin.NewSuperadminRepository(db)
 	superadminService := superadmin.NewSuperadminService(superadminRepo)
@@ -176,4 +91,101 @@ func RouteV1(r fiber.Router) {
 	superadminRoute.Post("/assign-user", superadminHandler.AssignUserToCompany)
 	superadminRoute.Get("/users/:user_id/companies", superadminHandler.GetUserCompanies)
 	superadminRoute.Delete("/users/:user_id/companies/:company_id", superadminHandler.RemoveUserFromCompany)
+
+	// Dashboard
+	superadminRoute.Get("/dashboard", superadminHandler.GetDashboard)
+
+	// Company routes - require CompanyRoleMiddleware
+	companyRoute := authRoute.Group("", middleware.CompanyRoleMiddleware)
+	
+	// Invitation POST endpoints - only Admin can create/cancel (Management blocked by middleware)
+	companyRoute.Post("/invitations", invitationHandler.CreateInvitation)
+	companyRoute.Post("/invitations/:id/cancel", invitationHandler.CancelInvitation)
+
+	companyRoute.Get("/users", user.NewUserHandler().Index)
+	companyRoute.Get("/users/:id", user.NewUserHandler().Show)
+	companyRoute.Post("/users", user.NewUserHandler().Store)
+	companyRoute.Put("/users/:id", user.NewUserHandler().Update)
+	companyRoute.Delete("/users/:id", user.NewUserHandler().Delete)
+
+	companyRoute.Get("/permissions", permission.NewPermissionHandler().Index)
+	companyRoute.Post("/permissions", permission.NewPermissionHandler().Store)
+
+	companyRoute.Get("/roles/:id", role.NewRoleHandler().Show)
+	companyRoute.Post("/roles", role.NewRoleHandler().Store)
+	companyRoute.Put("/roles/:id", role.NewRoleHandler().Update)
+	companyRoute.Delete("/roles/:id", role.NewRoleHandler().Delete)
+
+	companyRoute.Get("/companies/:id", company.NewCompanyHandler().Show)
+	companyRoute.Post("/companies", company.NewCompanyHandler().Store)
+	companyRoute.Put("/companies/:id", company.NewCompanyHandler().Update)
+	companyRoute.Delete("/companies/:id", company.NewCompanyHandler().Delete)
+
+	// Stock Management Routes - require CompanyRoleMiddleware
+	// SKU routes
+	skuRepo := sku.NewSKURepository(db)
+	skuService := sku.NewSKUService(skuRepo)
+	skuHandler := sku.NewSKUHandler(skuService)
+	companyRoute.Get("/skus", skuHandler.List)
+	companyRoute.Get("/skus/:id", skuHandler.GetByID)
+	companyRoute.Post("/skus", skuHandler.Create)
+	companyRoute.Put("/skus/:id", skuHandler.Update)
+	companyRoute.Delete("/skus/:id", skuHandler.Delete)
+
+	// Facility routes
+	facilityRepo := facility.NewFacilityRepository(db)
+	facilityService := facility.NewFacilityService(facilityRepo)
+	facilityHandler := facility.NewFacilityHandler(facilityService)
+	companyRoute.Get("/facilities", facilityHandler.List)
+	companyRoute.Get("/facilities/:id", facilityHandler.GetByID)
+	companyRoute.Post("/facilities", facilityHandler.Create)
+	companyRoute.Put("/facilities/:id", facilityHandler.Update)
+	companyRoute.Delete("/facilities/:id", facilityHandler.Delete)
+
+	// Facility SKU routes
+	facilitySKURepo := facility_sku.NewFacilitySKURepository(db)
+	facilitySKUService := facility_sku.NewFacilitySKUService(facilitySKURepo)
+	facilitySKUHandler := facility_sku.NewFacilitySKUHandler(facilitySKUService)
+	companyRoute.Get("/facilities/:facility_id/skus", facilitySKUHandler.ListByFacility)
+	companyRoute.Post("/facilities/:facility_id/skus", facilitySKUHandler.AssignSKU)
+	companyRoute.Put("/facilities/:facility_id/skus/:sku_id", facilitySKUHandler.UpdateThreshold)
+	companyRoute.Delete("/facilities/:facility_id/skus/:sku_id", facilitySKUHandler.UnassignSKU)
+
+	// Vehicle routes
+	vehicleRepo := vehicle.NewVehicleRepository(db)
+	vehicleService := vehicle.NewVehicleService(vehicleRepo)
+	vehicleHandler := vehicle.NewVehicleHandler(vehicleService)
+	companyRoute.Get("/vehicles", vehicleHandler.ListVehicles)
+	companyRoute.Get("/vehicles/:id", vehicleHandler.GetVehicle)
+	companyRoute.Post("/vehicles", vehicleHandler.CreateVehicle)
+	companyRoute.Put("/vehicles/:id", vehicleHandler.UpdateVehicle)
+	companyRoute.Delete("/vehicles/:id", vehicleHandler.DeleteVehicle)
+	companyRoute.Get("/facilities/:facility_id/vehicles", vehicleHandler.ListVehiclesByFacility)
+
+	// Stock Transaction routes
+	stockRepo := stock.NewStockRepository(db)
+	stockService := stock.NewStockService(stockRepo, facilitySKURepo, vehicleRepo)
+	stockHandler := stock.NewStockHandler(stockService)
+	companyRoute.Get("/stock/transactions", stockHandler.ListTransactions)
+	companyRoute.Get("/stock/transactions/:id", stockHandler.GetTransactionByID)
+	companyRoute.Post("/stock/transactions", stockHandler.CreateTransaction)
+	companyRoute.Get("/stock/on-hand", stockHandler.ListOnHandStock)
+
+	// Dashboard routes
+	dashboardRepo := dashboard.NewDashboardRepository(db)
+	dashboardService := dashboard.NewDashboardService(dashboardRepo)
+	dashboardHandler := dashboard.NewDashboardHandler(dashboardService)
+	companyRoute.Get("/dashboard/overview", dashboardHandler.GetOverview)
+	companyRoute.Get("/dashboard/stock-movement", dashboardHandler.GetStockMovement)
+	companyRoute.Get("/dashboard/top-inbound", dashboardHandler.GetTopInboundProducts)
+	companyRoute.Get("/dashboard/top-outbound", dashboardHandler.GetTopOutboundProducts)
+	companyRoute.Get("/dashboard/facility-stock", dashboardHandler.GetFacilityStock)
+	companyRoute.Get("/dashboard/stock-distribution", dashboardHandler.GetStockDistribution)
+	companyRoute.Get("/dashboard/top-moving-skus", dashboardHandler.GetTopMovingSKUs)
+
+	// Import routes
+	importService := importdata.NewImportService(db)
+	importHandler := importdata.NewImportHandler(importService)
+	companyRoute.Post("/import/sku-facility-sku", importHandler.ImportSKUAndFacilitySKU)
+	companyRoute.Post("/import/stock-adjustment", importHandler.ImportStockAdjustment)
 }

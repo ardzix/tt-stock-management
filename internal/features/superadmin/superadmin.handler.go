@@ -398,3 +398,31 @@ func (h *SuperadminHandler) GetUserCompanies(c *fiber.Ctx) error {
 	return helper.SendSuccess(c, fiber.StatusOK, "User companies retrieved successfully", result)
 }
 
+// GetDashboard godoc
+// @Summary Get superadmin dashboard analytics (Superadmin only)
+// @Description Get analytics data including total companies, total users, daily transactions per company, and aggregated transactions by company
+// @Tags Superadmin
+// @Produce json
+// @Security BearerAuth
+// @Param date_from query string false "Start date (YYYY-MM-DD)" format(date)
+// @Param date_to query string false "End date (YYYY-MM-DD)" format(date)
+// @Param company_id query string false "Filter by company ID" format(uuid)
+// @Success 200 {object} helper.Response{data=DashboardResponse}
+// @Failure 401 {object} helper.Response
+// @Failure 403 {object} helper.Response
+// @Failure 500 {object} helper.Response
+// @Router /api/v1/superadmin/dashboard [get]
+func (h *SuperadminHandler) GetDashboard(c *fiber.Ctx) error {
+	var req DashboardRequest
+	if err := c.QueryParser(&req); err != nil {
+		return helper.SendBadRequest(c, "Invalid query parameters")
+	}
+
+	result, err := h.service.GetDashboard(c.Context(), &req)
+	if err != nil {
+		return helper.SendInternalServerError(c, err.Error())
+	}
+
+	return helper.SendSuccess(c, fiber.StatusOK, "Dashboard data retrieved successfully", result)
+}
+
