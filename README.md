@@ -74,7 +74,13 @@ Backend service for Stock Management System with **multi-company** support, **ro
 
 - Go 1.24+
 - PostgreSQL 12+
+- Swag CLI (for Swagger documentation)
 - Git, Docker (optional), Jenkins (optional)
+
+**Install Swag CLI:**
+```bash
+go install github.com/swaggo/swag/cmd/swag@latest
+```
 
 ### 1. Clone & Install
 
@@ -130,11 +136,25 @@ Seeders will create:
 - Role "Super Admin" for TransTRACK
 - Admin user: `admin@transtrack.co` with default password (see seeder)
 
-### 5. Generate Swagger Docs
+### 5. Generate Swagger Documentation
+
+Generate API documentation using Swagger:
 
 ```bash
 swag init -g main.go --output docs
 ```
+
+**What this does:**
+- Scans all handler files for Swagger annotations (`@Summary`, `@Description`, `@Param`, etc.)
+- Generates `docs/docs.go`, `docs/swagger.json`, and `docs/swagger.yaml`
+- Output is saved to the `docs/` directory
+
+**When to run:**
+- After adding new API endpoints
+- After modifying request/response structures
+- Before deploying to ensure documentation is up-to-date
+
+**Note:** Swagger docs are auto-generated. Do not manually edit files in `docs/` directory.
 
 ### 6. Start Server
 
@@ -146,6 +166,11 @@ go run main.go start
 
 Server default: `http://localhost:4000`.
 Swagger UI: `http://localhost:4000/swagger/index.html`.
+
+**Access Swagger UI:**
+- Open browser and navigate to: `http://localhost:4000/swagger/index.html`
+- All API endpoints are documented with request/response schemas
+- You can test endpoints directly from Swagger UI (requires authentication token)
 
 ---
 
@@ -307,6 +332,9 @@ go run main.go db seed
 go run main.go generate feature <FeatureName>
 go run main.go generate migration <MigrationName>
 go run main.go generate seeder <SeederName>
+
+# Swagger documentation
+swag init -g main.go --output docs
 ```
 
 ---
@@ -333,6 +361,8 @@ docker run -p 4000:4000 --env-file .env stock-management
 
 - `USER_README.md` – API usage flows for frontend dev / integrator / end user
 - Swagger UI – Endpoint definitions & request/response schemas
+  - Access at: `http://localhost:4000/swagger/index.html` (when server is running)
+  - Regenerate docs: `swag init -g main.go --output docs`
 
 ---
 

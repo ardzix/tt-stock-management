@@ -185,7 +185,14 @@ func (s *superadminService) GetCompany(ctx context.Context, id uuid.UUID) (*Comp
 	if company == nil {
 		return nil, errors.New("company not found")
 	}
-	return ToCompanyDetailResponse(company), nil
+
+	// Get users associated with this company
+	users, err := s.repo.GetUsersByCompanyID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	return ToCompanyDetailResponse(company, users), nil
 }
 
 func (s *superadminService) CreateCompany(ctx context.Context, req *CreateCompanyRequest) (*CompanyDetailResponse, error) {
@@ -201,7 +208,8 @@ func (s *superadminService) CreateCompany(ctx context.Context, req *CreateCompan
 		return nil, err
 	}
 
-	return ToCompanyDetailResponse(company), nil
+	// New company has no users yet
+	return ToCompanyDetailResponse(company, []*model.User{}), nil
 }
 
 func (s *superadminService) UpdateCompany(ctx context.Context, id uuid.UUID, req *UpdateCompanyRequest) (*CompanyDetailResponse, error) {
@@ -223,7 +231,13 @@ func (s *superadminService) UpdateCompany(ctx context.Context, id uuid.UUID, req
 		return nil, err
 	}
 
-	return ToCompanyDetailResponse(company), nil
+	// Get users associated with this company
+	users, err := s.repo.GetUsersByCompanyID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	return ToCompanyDetailResponse(company, users), nil
 }
 
 func (s *superadminService) DeleteCompany(ctx context.Context, id uuid.UUID) error {

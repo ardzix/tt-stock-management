@@ -124,6 +124,17 @@ func (r *superadminRepository) GetCompanyByID(ctx context.Context, id uuid.UUID)
 	return &company, nil
 }
 
+func (r *superadminRepository) GetUsersByCompanyID(ctx context.Context, companyID uuid.UUID) ([]*model.User, error) {
+	var users []*model.User
+	err := r.db.WithContext(ctx).
+		Joins("INNER JOIN user_companies ON user_companies.user_id = users.id").
+		Where("user_companies.company_id = ? AND user_companies.deleted_at IS NULL", companyID).
+		Preload("UserCompanies", "company_id = ?", companyID).
+		Preload("UserCompanies.Role").
+		Find(&users).Error
+	return users, err
+}
+
 func (r *superadminRepository) CreateCompany(ctx context.Context, company *model.Company) error {
 	return r.db.WithContext(ctx).Create(company).Error
 }

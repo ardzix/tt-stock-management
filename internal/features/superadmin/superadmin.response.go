@@ -53,14 +53,26 @@ type CompanySummaryResponse struct {
 }
 
 type CompanyDetailResponse struct {
-	ID        uuid.UUID `json:"id"`
-	Name      string    `json:"name"`
-	PICName   string    `json:"pic_name"`
-	Address   string    `json:"address"`
-	Email     string    `json:"email"`
-	Logo      string    `json:"logo"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID        uuid.UUID              `json:"id"`
+	Name      string                 `json:"name"`
+	PICName   string                 `json:"pic_name"`
+	Address   string                 `json:"address"`
+	Email     string                 `json:"email"`
+	Logo      string                 `json:"logo"`
+	Users     []CompanyUserResponse  `json:"users,omitempty"`
+	CreatedAt time.Time              `json:"created_at"`
+	UpdatedAt time.Time              `json:"updated_at"`
+}
+
+type CompanyUserResponse struct {
+	ID           uuid.UUID `json:"id"`
+	Email        string    `json:"email"`
+	FirstName    string    `json:"first_name"`
+	LastName     string    `json:"last_name"`
+	IsSuperadmin bool      `json:"is_superadmin"`
+	RoleID       uuid.UUID `json:"role_id"`
+	RoleName     string    `json:"role_name"`
+	IsDefault    bool      `json:"is_default"`
 }
 
 type ListCompaniesResponse struct {
@@ -130,8 +142,8 @@ func ToCompanySummaryResponse(c *model.Company) CompanySummaryResponse {
 	}
 }
 
-func ToCompanyDetailResponse(c *model.Company) *CompanyDetailResponse {
-	return &CompanyDetailResponse{
+func ToCompanyDetailResponse(c *model.Company, users []*model.User) *CompanyDetailResponse {
+	resp := &CompanyDetailResponse{
 		ID:        c.ID,
 		Name:      c.Name,
 		PICName:   c.PICName,
@@ -141,5 +153,34 @@ func ToCompanyDetailResponse(c *model.Company) *CompanyDetailResponse {
 		CreatedAt: c.CreatedAt,
 		UpdatedAt: c.UpdatedAt,
 	}
+
+	if len(users) > 0 {
+		resp.Users = make([]CompanyUserResponse, 0, len(users))
+		for _, u := range users {
+			userResp := CompanyUserResponse{
+				ID:           u.ID,
+				Email:        u.Email,
+				FirstName:    u.FirstName,
+				LastName:     u.LastName,
+				IsSuperadmin: u.IsSuperadmin,
+			}
+
+			// Get role info from UserCompanies for this company
+			for _, uc := range u.UserCompanies {
+				if uc.CompanyID == c.ID {
+					userResp.RoleID = uc.RoleID
+					userResp.IsDefault = uc.IsDefault
+					if uc.Role != nil {
+						userResp.RoleName = uc.Role.Name
+					}
+					break
+				}
+			}
+
+			resp.Users = append(resp.Users, userResp)
+		}
+	}
+
+	return resp
 }
 

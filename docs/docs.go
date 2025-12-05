@@ -5040,6 +5040,15 @@ const docTemplate = `{
                 "total": {
                     "type": "integer"
                 },
+                "total_in": {
+                    "type": "number"
+                },
+                "total_in_hand_stock": {
+                    "type": "number"
+                },
+                "total_out": {
+                    "type": "number"
+                },
                 "total_pages": {
                     "type": "integer"
                 }
@@ -5275,6 +5284,12 @@ const docTemplate = `{
                 },
                 "updated_at": {
                     "type": "string"
+                },
+                "users": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/superadmin.CompanyUserResponse"
+                    }
                 }
             }
         },
@@ -5291,6 +5306,35 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "superadmin.CompanyUserResponse": {
+            "type": "object",
+            "properties": {
+                "email": {
+                    "type": "string"
+                },
+                "first_name": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "is_default": {
+                    "type": "boolean"
+                },
+                "is_superadmin": {
+                    "type": "boolean"
+                },
+                "last_name": {
+                    "type": "string"
+                },
+                "role_id": {
+                    "type": "string"
+                },
+                "role_name": {
                     "type": "string"
                 }
             }

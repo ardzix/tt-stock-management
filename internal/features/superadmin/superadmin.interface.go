@@ -18,6 +18,7 @@ type SuperadminRepository interface {
 	// Company management
 	ListAllCompanies(ctx context.Context, req *ListCompaniesRequest) ([]*model.Company, int64, error)
 	GetCompanyByID(ctx context.Context, id uuid.UUID) (*model.Company, error)
+	GetUsersByCompanyID(ctx context.Context, companyID uuid.UUID) ([]*model.User, error)
 	CreateCompany(ctx context.Context, company *model.Company) error
 	UpdateCompany(ctx context.Context, company *model.Company) error
 	DeleteCompany(ctx context.Context, id uuid.UUID) error
