@@ -229,9 +229,9 @@ func (s *superadminService) CreateCompany(ctx context.Context, req *CreateCompan
 				return nil, errors.New("failed to find owner user")
 			}
 		} else {
-			// User exists, get Admin role and assign
+			// User exists, get global Admin role and assign (roles are now global)
 			var adminRole model.Role
-			if err := db.Where("company_id = ? AND LOWER(name) = ?", company.ID, "admin").First(&adminRole).Error; err != nil {
+			if err := db.Where("company_id IS NULL AND LOWER(name) = ?", "admin").First(&adminRole).Error; err != nil {
 				return nil, errors.New("failed to find Admin role")
 			}
 

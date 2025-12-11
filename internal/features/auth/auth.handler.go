@@ -26,7 +26,7 @@ func NewAuthHandler() IHandler {
 
 // Register godoc
 // @Summary Register a new user
-// @Description Register a new user account. If company data is provided, a new company will be created and the user will be assigned as Owner. If no company data is provided, the user will be created without a company and must be invited to join a company.
+// @Description Register a new user account. If company data is provided, a new company will be created and the user will be assigned as Admin. If no company data is provided, the user will be created without a company and must be invited to join a company.
 // @Tags Auth
 // @Accept json
 // @Produce json

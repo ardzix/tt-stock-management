@@ -9,7 +9,7 @@ type RegisterRequest struct {
 	Password    string                  `json:"password" validate:"required"`
 	FirstName   string                  `json:"first_name" validate:"required"`
 	LastName    string                  `json:"last_name" validate:"required"`
-	CompanyData *RegisterCompanyRequest `json:"company,omitempty"` // Optional: jika ada, akan create company baru dan user jadi Owner
+	CompanyData *RegisterCompanyRequest `json:"company,omitempty"` // Optional: jika ada, akan create company baru dan user jadi Admin
 }
 
 type UpdatePasswordRequest struct {

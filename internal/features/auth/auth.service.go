@@ -17,6 +17,7 @@ import (
 	"github.com/golang-jwt/jwt"
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
 )
 
 type AuthService struct {
@@ -99,7 +100,7 @@ func (service *AuthService) Register(request *RegisterRequest) (*RegisterRespons
 	var companyID uuid.UUID
 	var roleID uuid.UUID
 
-	// If CompanyData is provided, create new company and assign user as Owner
+	// If CompanyData is provided, create new company and assign user as Admin
 	if request.CompanyData != nil {
 		companyService := companyFeature.NewCompanyService()
 		companyResponse, err := companyService.Store(&companyFeature.CreateCompanyRequest{
@@ -124,12 +125,25 @@ func (service *AuthService) Register(request *RegisterRequest) (*RegisterRespons
 			return nil, err
 		}
 
-		// Get Admin role for the new company
+		// Get global Admin role (roles are now global, not per company)
 		roleRepository := roleFeature.NewRoleRepository()
 		adminRole := &model.Role{}
-		if err := roleRepository.FindByNameAndCompany("Admin", companyID, adminRole); err != nil {
-			helper.Rollback(tx)
-			return nil, err
+		if err := roleRepository.FindByName("Admin", adminRole); err != nil {
+			// If Admin role doesn't exist, seed global roles first
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				if err := roleFeature.SeedGlobalRoles(); err != nil {
+					helper.Rollback(tx)
+					return nil, err
+				}
+				// Try again after seeding
+				if err := roleRepository.FindByName("Admin", adminRole); err != nil {
+					helper.Rollback(tx)
+					return nil, err
+				}
+			} else {
+				helper.Rollback(tx)
+				return nil, err
+			}
 		}
 		roleID = adminRole.ID
 	}

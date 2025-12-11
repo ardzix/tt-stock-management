@@ -111,10 +111,8 @@ func RouteV1(r fiber.Router) {
 	companyRoute.Get("/permissions", permission.NewPermissionHandler().Index)
 	companyRoute.Post("/permissions", permission.NewPermissionHandler().Store)
 
-	companyRoute.Get("/roles/:id", role.NewRoleHandler().Show)
-	companyRoute.Post("/roles", role.NewRoleHandler().Store)
-	companyRoute.Put("/roles/:id", role.NewRoleHandler().Update)
-	companyRoute.Delete("/roles/:id", role.NewRoleHandler().Delete)
+	// Roles endpoint - read-only for reference (no create/update/delete)
+	routeV1.Get("/roles/:id", role.NewRoleHandler().Show)
 
 	companyRoute.Get("/companies/:id", company.NewCompanyHandler().Show)
 	companyRoute.Post("/companies", company.NewCompanyHandler().Store)

@@ -22,8 +22,8 @@ func NewRoleHandler() IHandler {
 }
 
 // Index godoc
-// @Summary List all roles
-// @Description Get a paginated list of roles. This endpoint is public and does not require authentication.
+// @Summary List all roles (Reference only)
+// @Description Get a paginated list of all roles from all companies. This endpoint is public and read-only (for reference only, no create/update/delete operations allowed).
 // @Tags Role
 // @Produce json
 // @Param page query int false "Page number" default(1)
@@ -125,8 +125,8 @@ func (h *RoleHandler) Store(ctx *fiber.Ctx) error {
 }
 
 // Show godoc
-// @Summary Get role by ID
-// @Description Get details of a specific role
+// @Summary Get role by ID (Reference only)
+// @Description Get details of a specific role. This endpoint is public and read-only (for reference only).
 // @Tags Role
 // @Produce json
 // @Param id path string true "Role ID"
@@ -134,7 +134,6 @@ func (h *RoleHandler) Store(ctx *fiber.Ctx) error {
 // @Failure 400 {object} helper.Response
 // @Failure 404 {object} helper.Response
 // @Failure 500 {object} helper.Response
-// @Security BearerAuth
 // @Router /api/v1/roles/{id} [get]
 func (h *RoleHandler) Show(ctx *fiber.Ctx) error {
 	id, err := uuid.Parse(ctx.Params("id"))

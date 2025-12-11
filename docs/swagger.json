@@ -3399,6 +3399,344 @@
                 }
             }
         },
+        "/api/v1/users": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Get a paginated list of users that have access to the current company",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "User"
+                ],
+                "summary": "List users in company",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "default": 1,
+                        "description": "Page number",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 10,
+                        "description": "Items per page",
+                        "name": "page_size",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Search value",
+                        "name": "search_value",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Search columns",
+                        "name": "search_columns",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Sort column",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Sort order (asc/desc)",
+                        "name": "order",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/helper.IndexResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Create a new user and assign them to the current company with the specified role. If user already exists, they will be added to the company.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "User"
+                ],
+                "summary": "Create user in company",
+                "parameters": [
+                    {
+                        "description": "User data",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/user.CreateUserRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/user.UserResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/users/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Get user details by ID (must have access to current company)",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "User"
+                ],
+                "summary": "Get user by ID",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/user.UserResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Update user information and/or role in the current company",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "User"
+                ],
+                "summary": "Update user",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Updated user data",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/user.UpdateUserRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/user.UserResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Remove user access from the current company (does not delete the user account)",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "User"
+                ],
+                "summary": "Remove user from company",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/vehicles": {
             "get": {
                 "security": [
@@ -4835,6 +5173,32 @@
                 }
             }
         },
+        "helper.IndexResponse": {
+            "type": "object",
+            "properties": {
+                "list": {},
+                "pagination": {
+                    "$ref": "#/definitions/helper.PaginationResponse"
+                }
+            }
+        },
+        "helper.PaginationResponse": {
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer"
+                },
+                "page_size": {
+                    "type": "integer"
+                },
+                "total_count": {
+                    "type": "integer"
+                },
+                "total_pages": {
+                    "type": "integer"
+                }
+            }
+        },
         "helper.Response": {
             "type": "object",
             "properties": {
@@ -5722,6 +6086,134 @@
                 },
                 "last_name": {
                     "type": "string"
+                }
+            }
+        },
+        "user.CreateUserRequest": {
+            "description": "Request body for creating a new user in company",
+            "type": "object",
+            "required": [
+                "email",
+                "first_name",
+                "last_name",
+                "password",
+                "role_id"
+            ],
+            "properties": {
+                "email": {
+                    "description": "User email address\n@Example user@example.com",
+                    "type": "string",
+                    "example": "user@example.com"
+                },
+                "first_name": {
+                    "description": "User first name\n@Example John",
+                    "type": "string",
+                    "example": "John"
+                },
+                "last_name": {
+                    "description": "User last name\n@Example Doe",
+                    "type": "string",
+                    "example": "Doe"
+                },
+                "password": {
+                    "description": "User password\n@Example SecurePassword123!",
+                    "type": "string",
+                    "example": "SecurePassword123!"
+                },
+                "role_id": {
+                    "description": "Role ID (must belong to the company)\n@Example a1840e81-e458-49cb-b702-af0b109b61c5",
+                    "type": "string",
+                    "example": "a1840e81-e458-49cb-b702-af0b109b61c5"
+                }
+            }
+        },
+        "user.Role": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "description": "Role ID",
+                    "type": "string",
+                    "example": "a1840e81-e458-49cb-b702-af0b109b61c5"
+                },
+                "name": {
+                    "description": "Role name",
+                    "type": "string",
+                    "example": "Admin"
+                }
+            }
+        },
+        "user.UpdateUserRequest": {
+            "description": "Request body for updating user information",
+            "type": "object",
+            "required": [
+                "email",
+                "first_name",
+                "last_name"
+            ],
+            "properties": {
+                "email": {
+                    "description": "User email address\n@Example user@example.com",
+                    "type": "string",
+                    "example": "user@example.com"
+                },
+                "first_name": {
+                    "description": "User first name\n@Example John",
+                    "type": "string",
+                    "example": "John"
+                },
+                "last_name": {
+                    "description": "User last name\n@Example Doe",
+                    "type": "string",
+                    "example": "Doe"
+                },
+                "role_id": {
+                    "description": "Role ID (optional, must belong to the company if provided)\n@Example a1840e81-e458-49cb-b702-af0b109b61c5",
+                    "type": "string",
+                    "example": "a1840e81-e458-49cb-b702-af0b109b61c5"
+                }
+            }
+        },
+        "user.UserResponse": {
+            "description": "User information with role",
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "description": "Creation timestamp",
+                    "type": "string",
+                    "example": "2025-12-11 10:00:00"
+                },
+                "email": {
+                    "description": "User email",
+                    "type": "string",
+                    "example": "user@example.com"
+                },
+                "first_name": {
+                    "description": "User first name",
+                    "type": "string",
+                    "example": "John"
+                },
+                "id": {
+                    "description": "User ID",
+                    "type": "string",
+                    "example": "5aafe9fe-95c5-432f-a31d-de0ff7a196af"
+                },
+                "last_name": {
+                    "description": "User last name",
+                    "type": "string",
+                    "example": "Doe"
+                },
+                "role": {
+                    "description": "User role in the company",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/user.Role"
+                        }
+                    ]
+                },
+                "updated_at": {
+                    "description": "Last update timestamp",
+                    "type": "string",
+                    "example": "2025-12-11 10:00:00"
                 }
             }
         },

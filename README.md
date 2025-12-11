@@ -196,8 +196,8 @@ Swagger UI: `http://localhost:4000/swagger/index.html`.
   - `user_id`, `company_id`, `role_id`, `is_default`
 - When **registering with new company**:
   - Create `company`
-  - Seed default roles per company: `Owner`, `Administrator`, `Operator`
-  - First user gets `Owner` role
+  - Seed global roles (if not exists): `Admin`, `Management` (roles are global, not per company)
+  - First user gets `Admin` role
   - Insert into `user_companies` with `is_default = true`
 - When **registering without company**:
   - User created without `company_id` and `role_id`

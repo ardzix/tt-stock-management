@@ -29,15 +29,15 @@ func init() {
 			// Roles are seeded per company via role.SeedRolesForCompany
 			// No need to assign permissions to roles here
 
-			// Seed roles for company (Admin, Management)
-			if err := roleFeature.SeedRolesForCompany(company.ID); err != nil {
-				log.Printf("❌ Failed to seed roles: %v", err)
+			// Seed global roles (Admin, Management) - roles are now global
+			if err := roleFeature.SeedGlobalRoles(); err != nil {
+				log.Printf("❌ Failed to seed global roles: %v", err)
 				return err
 			}
 
-			// Get Admin role for the company
+			// Get global Admin role
 			var adminRole model.Role
-			if err := tx.Where("company_id = ? AND LOWER(name) = ?", company.ID, "admin").First(&adminRole).Error; err != nil {
+			if err := tx.Where("company_id IS NULL AND LOWER(name) = ?", "admin").First(&adminRole).Error; err != nil {
 				log.Printf("❌ Failed to find Admin role: %v", err)
 				return err
 			}

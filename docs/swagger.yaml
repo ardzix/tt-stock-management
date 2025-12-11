@@ -462,6 +462,23 @@ definitions:
     required:
     - status
     type: object
+  helper.IndexResponse:
+    properties:
+      list: {}
+      pagination:
+        $ref: '#/definitions/helper.PaginationResponse'
+    type: object
+  helper.PaginationResponse:
+    properties:
+      page:
+        type: integer
+      page_size:
+        type: integer
+      total_count:
+        type: integer
+      total_pages:
+        type: integer
+    type: object
   helper.Response:
     properties:
       code:
@@ -1058,6 +1075,121 @@ definitions:
       is_superadmin:
         type: boolean
       last_name:
+        type: string
+    type: object
+  user.CreateUserRequest:
+    description: Request body for creating a new user in company
+    properties:
+      email:
+        description: |-
+          User email address
+          @Example user@example.com
+        example: user@example.com
+        type: string
+      first_name:
+        description: |-
+          User first name
+          @Example John
+        example: John
+        type: string
+      last_name:
+        description: |-
+          User last name
+          @Example Doe
+        example: Doe
+        type: string
+      password:
+        description: |-
+          User password
+          @Example SecurePassword123!
+        example: SecurePassword123!
+        type: string
+      role_id:
+        description: |-
+          Role ID (must belong to the company)
+          @Example a1840e81-e458-49cb-b702-af0b109b61c5
+        example: a1840e81-e458-49cb-b702-af0b109b61c5
+        type: string
+    required:
+    - email
+    - first_name
+    - last_name
+    - password
+    - role_id
+    type: object
+  user.Role:
+    properties:
+      id:
+        description: Role ID
+        example: a1840e81-e458-49cb-b702-af0b109b61c5
+        type: string
+      name:
+        description: Role name
+        example: Admin
+        type: string
+    type: object
+  user.UpdateUserRequest:
+    description: Request body for updating user information
+    properties:
+      email:
+        description: |-
+          User email address
+          @Example user@example.com
+        example: user@example.com
+        type: string
+      first_name:
+        description: |-
+          User first name
+          @Example John
+        example: John
+        type: string
+      last_name:
+        description: |-
+          User last name
+          @Example Doe
+        example: Doe
+        type: string
+      role_id:
+        description: |-
+          Role ID (optional, must belong to the company if provided)
+          @Example a1840e81-e458-49cb-b702-af0b109b61c5
+        example: a1840e81-e458-49cb-b702-af0b109b61c5
+        type: string
+    required:
+    - email
+    - first_name
+    - last_name
+    type: object
+  user.UserResponse:
+    description: User information with role
+    properties:
+      created_at:
+        description: Creation timestamp
+        example: "2025-12-11 10:00:00"
+        type: string
+      email:
+        description: User email
+        example: user@example.com
+        type: string
+      first_name:
+        description: User first name
+        example: John
+        type: string
+      id:
+        description: User ID
+        example: 5aafe9fe-95c5-432f-a31d-de0ff7a196af
+        type: string
+      last_name:
+        description: User last name
+        example: Doe
+        type: string
+      role:
+        allOf:
+        - $ref: '#/definitions/user.Role'
+        description: User role in the company
+      updated_at:
+        description: Last update timestamp
+        example: "2025-12-11 10:00:00"
         type: string
     type: object
   user_company.CompanyItem:
@@ -3265,6 +3397,214 @@ paths:
       summary: Remove user from company (Superadmin only)
       tags:
       - Superadmin
+  /api/v1/users:
+    get:
+      description: Get a paginated list of users that have access to the current company
+      parameters:
+      - default: 1
+        description: Page number
+        in: query
+        name: page
+        type: integer
+      - default: 10
+        description: Items per page
+        in: query
+        name: page_size
+        type: integer
+      - description: Search value
+        in: query
+        name: search_value
+        type: string
+      - description: Search columns
+        in: query
+        name: search_columns
+        type: string
+      - description: Sort column
+        in: query
+        name: sort
+        type: string
+      - description: Sort order (asc/desc)
+        in: query
+        name: order
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/helper.IndexResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: List users in company
+      tags:
+      - User
+    post:
+      consumes:
+      - application/json
+      description: Create a new user and assign them to the current company with the
+        specified role. If user already exists, they will be added to the company.
+      parameters:
+      - description: User data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/user.CreateUserRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/user.UserResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Create user in company
+      tags:
+      - User
+  /api/v1/users/{id}:
+    delete:
+      description: Remove user access from the current company (does not delete the
+        user account)
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Remove user from company
+      tags:
+      - User
+    get:
+      description: Get user details by ID (must have access to current company)
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/user.UserResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Get user by ID
+      tags:
+      - User
+    put:
+      consumes:
+      - application/json
+      description: Update user information and/or role in the current company
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Updated user data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/user.UpdateUserRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/user.UserResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Update user
+      tags:
+      - User
   /api/v1/vehicles:
     get:
       description: Get a paginated list of vehicles

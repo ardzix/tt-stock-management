@@ -43,7 +43,19 @@ func (repo *RoleRepository) FindById(id uuid.UUID, role *model.Role) error {
 }
 
 func (repo *RoleRepository) FindByNameAndCompany(name string, companyID uuid.UUID, role *model.Role) error {
-	query := repo.db.Where("LOWER(name) = ? AND company_id = ?", strings.ToLower(name), companyID)
+	// Roles are now global, so we just find by name (company_id is ignored)
+	query := repo.db.Where("LOWER(name) = ? AND company_id IS NULL", strings.ToLower(name))
+	err := query.First(role).Error
+	if err != nil {
+		helper.Exception(err)
+		return err
+	}
+	return nil
+}
+
+// FindByName finds a global role by name
+func (repo *RoleRepository) FindByName(name string, role *model.Role) error {
+	query := repo.db.Where("LOWER(name) = ? AND company_id IS NULL", strings.ToLower(name))
 	err := query.First(role).Error
 	if err != nil {
 		helper.Exception(err)

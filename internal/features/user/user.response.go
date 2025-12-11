@@ -7,19 +7,22 @@ import (
 	"github.com/google/uuid"
 )
 
+// Role represents user role information
 type Role struct {
-	ID   uuid.UUID `json:"id" `
-	Name string    `json:"name"`
+	ID   uuid.UUID `json:"id" example:"a1840e81-e458-49cb-b702-af0b109b61c5"`   // Role ID
+	Name string    `json:"name" example:"Admin"`                                  // Role name
 }
 
+// UserResponse represents the user response data
+// @Description User information with role
 type UserResponse struct {
-	ID        string `json:"id"`
-	Email     string `json:"email"`
-	FirstName string `json:"first_name"`
-	LastName  string `json:"last_name"`
-	Role      *Role  `json:"role"`
-	CreatedAt string `json:"created_at"`
-	UpdatedAt string `json:"updated_at"`
+	ID        string `json:"id" example:"5aafe9fe-95c5-432f-a31d-de0ff7a196af"`   // User ID
+	Email     string `json:"email" example:"user@example.com"`                   // User email
+	FirstName string `json:"first_name" example:"John"`                          // User first name
+	LastName  string `json:"last_name" example:"Doe"`                              // User last name
+	Role      *Role  `json:"role"`                                                // User role in the company
+	CreatedAt string `json:"created_at" example:"2025-12-11 10:00:00"`            // Creation timestamp
+	UpdatedAt string `json:"updated_at" example:"2025-12-11 10:00:00"`            // Last update timestamp
 }
 
 func NewUserResponse(User *model.User) *UserResponse {

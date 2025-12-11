@@ -52,9 +52,9 @@ Gunakan saat user pertama kali mendaftar dan ingin membuat company baru (mirip G
 **Behaviour**
 - System akan:
   - Membuat company baru.
-  - Seed default roles: `Owner`, `Administrator`, `Operator`.
+  - Seed global roles (jika belum ada): `Admin`, `Management` (roles adalah global, digunakan oleh semua company).
   - Membuat user baru.
-  - Menghubungkan user ke company tersebut sebagai **Owner** (melalui table `user_companies`).
+  - Menghubungkan user ke company tersebut sebagai **Admin** (melalui table `user_companies`).
   - Menandai company tersebut sebagai **default company** untuk user.
 
 ### 2. Register User Tanpa Company
@@ -78,7 +78,7 @@ Gunakan jika ingin user dibuat dulu, lalu nanti **di-invite** ke company tertent
 - User dibuat **tanpa company**.
 - User **tidak bisa memilih company** saat login sampai ada invitation yang diterima.
 - Alur selanjutnya:
-  - Owner/Admin company meng-invite user ini (lihat bagian *Company Invitation Flow*).
+  - Admin company meng-invite user ini (lihat bagian *Company Invitation Flow*).
   - User login, melihat pending invitations, dan accept invitation tersebut.
 
 ### 3. Login
@@ -134,7 +134,7 @@ Gunakan `access_token` pada header `Authorization` untuk semua endpoint protecte
 ### Ringkasan Konsep
 
 - User bisa menjadi anggota **lebih dari satu company**.
-- Setiap user bisa punya **role yang berbeda** di setiap company (Owner / Administrator / Operator).
+- Setiap user bisa punya **role yang berbeda** di setiap company (Admin / Management).
 - Untuk setiap user selalu ada **default company** yang dipakai saat login.
 - User bisa **switch** company aktif.
 
@@ -169,14 +169,14 @@ Authorization: Bearer <access_token>
         "company_id": "uuid-1",
         "company_name": "Company A",
         "role_id": "role-uuid-1",
-        "role_name": "Owner",
+        "role_name": "Admin",
         "is_default": true
       },
       {
         "company_id": "uuid-2",
         "company_name": "Company B",
         "role_id": "role-uuid-2",
-        "role_name": "Operator",
+        "role_name": "Management",
         "is_default": false
       }
     ]
@@ -206,7 +206,7 @@ Digunakan agar user berpindah dari satu company ke company lain.
 
 ### 4. Company Invitation Flow
 
-#### a. Create Invitation (Owner/Admin)
+#### a. Create Invitation (Admin)
 
 **Endpoint**
 - `POST /v1/invitations`
@@ -432,8 +432,8 @@ Untuk menampilkan statistik di UI (dashboard):
 
 Recommended happy-path flow untuk QA / frontend dev:
 
-1. **Register owner + company baru** → `POST /v1/auth/register`.
-2. **Login owner** → dapatkan `access_token`.
+1. **Register admin + company baru** → `POST /v1/auth/register`.
+2. **Login admin** → dapatkan `access_token`.
 3. **Create facility** → `POST /v1/facilities`.
 4. **Create SKU** → `POST /v1/skus`.
 5. **Assign SKU ke facility** → `POST /v1/facilities/{facility_id}/skus`.

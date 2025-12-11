@@ -9,8 +9,8 @@ import (
 
 type Role struct {
 	ID          uuid.UUID      `json:"id" gorm:"type:uuid;primarykey"`
-	Name        string         `json:"name" gorm:"type:varchar(100);"`
-	CompanyID   uuid.UUID      `json:"company_id" gorm:"type:uuid;"`
+	Name        string         `json:"name" gorm:"type:varchar(100);uniqueIndex:idx_role_name_unique"`
+	CompanyID   *uuid.UUID     `json:"company_id,omitempty" gorm:"type:uuid;default:NULL"` // Nullable: roles are now global (reference only)
 	Permissions []Permission   `gorm:"many2many:role_permissions;joinForeignKey:RoleID;JoinReferences:PermissionID"`
 	CreatedAt   time.Time      `json:"created_at"`
 	UpdatedAt   time.Time      `json:"updated_at"`
