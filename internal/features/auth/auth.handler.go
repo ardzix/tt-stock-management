@@ -10,6 +10,7 @@ import (
 
 	"github.com/go-playground/validator/v10"
 	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
 )
 
 type AuthHandler struct {
@@ -237,7 +238,13 @@ func (h *AuthHandler) GetSession(ctx *fiber.Ctx) error {
 		})
 	}
 
-	result, err := h.service.GetSession(user.ID)
+	// Get company_id from context (set by AuthMiddleware)
+	companyID := uuid.Nil
+	if companyIDVal, ok := ctx.Locals("company_id").(uuid.UUID); ok {
+		companyID = companyIDVal
+	}
+
+	result, err := h.service.GetSession(user.ID, companyID)
 	if err != nil {
 		return ctx.Status(fiber.StatusBadRequest).JSON(helper.Response{
 			Code:    fiber.StatusBadRequest,

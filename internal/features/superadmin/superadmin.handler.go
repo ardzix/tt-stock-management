@@ -93,6 +93,21 @@ func (h *SuperadminHandler) CreateUser(c *fiber.Ctx) error {
 		return helper.SendBadRequest(c, "Invalid request body")
 	}
 
+	// Custom validation: company_id required if IsSuperadmin=false, must be empty if IsSuperadmin=true
+	if req.IsSuperadmin {
+		if req.CompanyID != "" {
+			return helper.SendBadRequest(c, "company_id must be empty when is_superadmin is true")
+		}
+	} else {
+		if req.CompanyID == "" {
+			return helper.SendBadRequest(c, "company_id is required when is_superadmin is false")
+		}
+		// Validate UUID format
+		if _, err := uuid.Parse(req.CompanyID); err != nil {
+			return helper.SendBadRequest(c, "invalid company_id format")
+		}
+	}
+
 	if err := h.validate.Struct(req); err != nil {
 		return helper.SendBadRequest(c, err.Error())
 	}
@@ -128,6 +143,21 @@ func (h *SuperadminHandler) UpdateUser(c *fiber.Ctx) error {
 	var req UpdateUserRequest
 	if err := c.BodyParser(&req); err != nil {
 		return helper.SendBadRequest(c, "Invalid request body")
+	}
+
+	// Custom validation: company_id required if IsSuperadmin=false, must be empty if IsSuperadmin=true
+	if req.IsSuperadmin {
+		if req.CompanyID != "" {
+			return helper.SendBadRequest(c, "company_id must be empty when is_superadmin is true")
+		}
+	} else {
+		if req.CompanyID == "" {
+			return helper.SendBadRequest(c, "company_id is required when is_superadmin is false")
+		}
+		// Validate UUID format
+		if _, err := uuid.Parse(req.CompanyID); err != nil {
+			return helper.SendBadRequest(c, "invalid company_id format")
+		}
 	}
 
 	if err := h.validate.Struct(req); err != nil {

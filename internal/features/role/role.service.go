@@ -65,21 +65,6 @@ func (service *RoleService) Index(request *helper.PaginationRequest) (*helper.In
 	}, nil
 }
 
-func (service *RoleService) Store(request *RoleRequest) (*RoleResponse, error) {
-	role := &model.Role{
-		Name: request.Name,
-	}
-
-	err := service.repository.Create(role)
-	if err != nil {
-		helper.Exception(err)
-		return nil, err
-	}
-
-	result := NewRoleResponse(role)
-	return result, nil
-}
-
 func (service *RoleService) Show(id uuid.UUID) (*RoleResponse, error) {
 	role := &model.Role{}
 	if err := service.repository.FindById(id, role); err != nil {
@@ -88,32 +73,6 @@ func (service *RoleService) Show(id uuid.UUID) (*RoleResponse, error) {
 	}
 
 	return NewRoleResponse(role), nil
-}
-
-func (service *RoleService) Update(id uuid.UUID, request *RoleRequest) (*RoleResponse, error) {
-	role := &model.Role{}
-	if err := service.repository.FindById(id, role); err != nil {
-		helper.Exception(err)
-		return nil, helper.NewCustomError(404, "role not found")
-	}
-
-	role.Name = request.Name
-
-	if err := service.repository.Update(id, role); err != nil {
-		helper.Exception(err)
-		return nil, err
-	}
-
-	result := NewRoleResponse(role)
-	return result, nil
-}
-
-func (service *RoleService) Delete(id uuid.UUID) error {
-	err := service.repository.Delete(id)
-	if err != nil {
-		return helper.NewCustomError(404, "role not found")
-	}
-	return nil
 }
 
 func NewRoleService() IService {

@@ -157,11 +157,14 @@ type ListFacilitySKUResponse struct {
 }
 
 type ListTransactionsResponse struct {
-	Data       []TransactionListItem `json:"data"`
-	Total      int64                 `json:"total"`
-	Page       int                   `json:"page"`
-	Limit      int                   `json:"limit"`
-	TotalPages int                   `json:"total_pages"`
+	Data             []TransactionListItem `json:"data"`
+	Total            int64                 `json:"total"`
+	Page             int                   `json:"page"`
+	Limit            int                   `json:"limit"`
+	TotalPages       int                   `json:"total_pages"`
+	TotalIn          float64              `json:"total_in"`
+	TotalOut         float64              `json:"total_out"`
+	TotalInHandStock float64              `json:"total_in_hand_stock"`
 }
 
 type ListStockOnHandResponse struct {

@@ -13,6 +13,7 @@ type CreateUserRequest struct {
 	FirstName    string `json:"first_name" validate:"required"`
 	LastName     string `json:"last_name" validate:"required"`
 	IsSuperadmin bool   `json:"is_superadmin"`
+	CompanyID    string `json:"company_id"` // Required if IsSuperadmin=false, must be empty if IsSuperadmin=true
 }
 
 type UpdateUserRequest struct {
@@ -21,6 +22,7 @@ type UpdateUserRequest struct {
 	LastName     string `json:"last_name" validate:"required"`
 	IsSuperadmin bool   `json:"is_superadmin"`
 	Password     string `json:"password"` // Optional: only update if provided
+	CompanyID    string `json:"company_id"` // Required if IsSuperadmin=false, must be empty if IsSuperadmin=true
 }
 
 // Company management requests

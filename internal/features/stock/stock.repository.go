@@ -174,8 +174,26 @@ func (r *stockRepository) UpdateBalance(ctx context.Context, tx *gorm.DB, balanc
 	return tx.Save(balance).Error
 }
 
+// Temporary struct for query result with facility fields
+type onHandStockQueryResult struct {
+	SKUCode                string     `gorm:"column:sku_code"`
+	SKUName                string     `gorm:"column:sku_name"`
+	Category               string     `gorm:"column:category"`
+	Warehouse              string     `gorm:"column:warehouse"`
+	OnHandQty              float64    `gorm:"column:on_hand_qty"`
+	UnitOfMeasure          string     `gorm:"column:unit_of_measure"`
+	MinStock               float64    `gorm:"column:min_stock"`
+	MaxStock               float64    `gorm:"column:max_stock"`
+	Status                 string     `gorm:"column:status"`
+	LastMovement           *time.Time `gorm:"column:last_movement"`
+	FacilityID             uuid.UUID  `gorm:"column:facility_id"`
+	FacilityIDForObject    uuid.UUID  `gorm:"column:facility_id_for_object"`
+	FacilityNameForObject   string     `gorm:"column:facility_name_for_object"`
+	SKUID                  uuid.UUID  `gorm:"column:sku_id"`
+}
+
 func (r *stockRepository) ListOnHandStock(ctx context.Context, companyID uuid.UUID, req *OnHandStockRequest) ([]OnHandStockResponse, int64, error) {
-	var results []OnHandStockResponse
+	var queryResults []onHandStockQueryResult
 	var total int64
 
 	// Build base query dengan subquery untuk last_movement
@@ -204,6 +222,8 @@ func (r *stockRepository) ListOnHandStock(ctx context.Context, companyID uuid.UU
 					AND stl.sku_id = stock_balances.sku_id
 			) as last_movement,
 			stock_balances.facility_id,
+			facilities.id as facility_id_for_object,
+			facilities.name as facility_name_for_object,
 			stock_balances.sku_id
 		`).
 		Joins("JOIN facilities ON facilities.id = stock_balances.facility_id").
@@ -244,7 +264,39 @@ func (r *stockRepository) ListOnHandStock(ctx context.Context, companyID uuid.UU
 	}
 
 	offset := (req.Page - 1) * req.Limit
-	err := query.Offset(offset).Limit(req.Limit).Order("stock_balances.updated_at DESC").Scan(&results).Error
+	err := query.Offset(offset).Limit(req.Limit).Order("stock_balances.updated_at DESC").Scan(&queryResults).Error
+	if err != nil {
+		return nil, 0, err
+	}
 
-	return results, total, err
+	// Convert query results to response format
+	results := make([]OnHandStockResponse, 0, len(queryResults))
+	for _, qr := range queryResults {
+		result := OnHandStockResponse{
+			SKUCode:       qr.SKUCode,
+			SKUName:       qr.SKUName,
+			Category:      qr.Category,
+			Warehouse:     qr.Warehouse,
+			OnHandQty:     qr.OnHandQty,
+			UnitOfMeasure: qr.UnitOfMeasure,
+			MinStock:      qr.MinStock,
+			MaxStock:      qr.MaxStock,
+			Status:         qr.Status,
+			LastMovement:   qr.LastMovement,
+			FacilityID:     qr.FacilityID,
+			SKUID:          qr.SKUID,
+		}
+
+		// Populate facility object
+		if qr.FacilityIDForObject != (uuid.UUID{}) {
+			result.Facility = &FacilityRef{
+				ID:   qr.FacilityIDForObject,
+				Name: qr.FacilityNameForObject,
+			}
+		}
+
+		results = append(results, result)
+	}
+
+	return results, total, nil
 }

@@ -38,24 +38,51 @@ func NewAuthService() IService {
 
 func (service *AuthService) generateToken(user *model.User, userCompany *model.UserCompany, tokenType string) (string, error) {
 	claims := jwt.MapClaims{
-		"user_id":      user.ID.String(),
-		"email":        user.Email,
+		"user_id":       user.ID.String(),
+		"email":         user.Email,
 		"is_superadmin": user.IsSuperadmin,
-		"exp":          time.Now().Add(time.Hour * 24).Unix(), // 24 hour expiration
-		"iat":          time.Now().Unix(),
+		"exp":           time.Now().Add(time.Hour * 24).Unix(), // 24 hour expiration
+		"iat":           time.Now().Unix(),
 	}
 
 	// Add role and company info if userCompany is provided
 	if userCompany != nil {
 		claims["company_id"] = userCompany.CompanyID.String()
 		claims["role_id"] = userCompany.RoleID.String()
-		
-		// Load role and company if not already loaded
+
+		// Always try to get role_name and company_name
+		roleName := ""
+		companyName := ""
+
+		// Try to get from preloaded data first
 		if userCompany.Role != nil {
-			claims["role_name"] = userCompany.Role.Name
+			roleName = userCompany.Role.Name
 		}
 		if userCompany.Company != nil {
-			claims["company_name"] = userCompany.Company.Name
+			companyName = userCompany.Company.Name
+		}
+
+		// If not loaded, load from database
+		db := config.GetDBConnection()
+		if roleName == "" {
+			var role model.Role
+			if err := db.First(&role, "id = ?", userCompany.RoleID).Error; err == nil {
+				roleName = role.Name
+			}
+		}
+		if companyName == "" {
+			var company model.Company
+			if err := db.First(&company, "id = ?", userCompany.CompanyID).Error; err == nil {
+				companyName = company.Name
+			}
+		}
+
+		// Add to claims only if we have the values
+		if roleName != "" {
+			claims["role_name"] = roleName
+		}
+		if companyName != "" {
+			claims["company_name"] = companyName
 		}
 	}
 
@@ -292,10 +319,10 @@ func (service *AuthService) RefreshToken(ctx context.Context, request *RefreshTo
 			defaultCompany = &userCompanies[0]
 		}
 
-		// Load role and company info for token
+		// Load role and company info for token (ensure all details are loaded)
 		db := config.GetDBConnection()
 		if defaultCompany.Role == nil || defaultCompany.Company == nil {
-			if err := db.Preload("Role").Preload("Company").First(defaultCompany, "id = ?", defaultCompany.ID).Error; err != nil {
+			if err := db.Preload("Role").Preload("Role.Permissions").Preload("Company").First(defaultCompany, "id = ?", defaultCompany.ID).Error; err != nil {
 				return nil, errors.New("failed to load role or company info")
 			}
 		}
@@ -346,10 +373,11 @@ func (service *AuthService) Login(ctx context.Context, request *LoginRequest) (*
 
 	// Superadmin: no company required
 	var defaultCompany *model.UserCompany
+	var err error
 	if !user.IsSuperadmin {
 		// Get user's default company with role and company info
 		userCompanyRepo := userCompanyFeature.NewUserCompanyRepository()
-		defaultCompany, err := userCompanyRepo.FindDefaultByUser(ctx, user.ID)
+		defaultCompany, err = userCompanyRepo.FindDefaultByUser(ctx, user.ID)
 		if err != nil {
 			// If no default company found, try to get first company
 			userCompanies, err := userCompanyRepo.FindByUser(ctx, user.ID)
@@ -362,19 +390,68 @@ func (service *AuthService) Login(ctx context.Context, request *LoginRequest) (*
 				}
 				return nil, errors.New("you are not associated with any company. Please wait for an invitation or create a company")
 			}
+			// Set first company as default if no default exists
 			defaultCompany = &userCompanies[0]
-		}
-
-		// Load role and company info for token
-		db := config.GetDBConnection()
-		if defaultCompany.Role == nil || defaultCompany.Company == nil {
-			if err := db.Preload("Role").Preload("Company").First(defaultCompany, "id = ?", defaultCompany.ID).Error; err != nil {
-				return nil, errors.New("failed to load role or company info")
+			// Ensure Role and Company are loaded
+			if defaultCompany.Role == nil || defaultCompany.Company == nil {
+				db := config.GetDBConnection()
+				if err := db.Preload("Role").Preload("Company").First(defaultCompany, "id = ?", defaultCompany.ID).Error; err != nil {
+					return nil, errors.New("failed to load role or company info")
+				}
+			}
+			if err := userCompanyRepo.SetDefault(ctx, user.ID, defaultCompany.CompanyID); err != nil {
+				// Log error but continue - company is still valid
+				helper.Exception(err)
 			}
 		}
+
+		// Load role and company info for token (ensure all details are loaded)
+		// Always reload to ensure Role and Company are loaded with fresh data
+		db := config.GetDBConnection()
+		// Create a fresh UserCompany object to avoid pointer issues
+		var freshUserCompany model.UserCompany
+		if err := db.Preload("Role").Preload("Role.Permissions").Preload("Company").
+			Where("id = ?", defaultCompany.ID).
+			First(&freshUserCompany).Error; err != nil {
+			return nil, fmt.Errorf("failed to load role or company info: %v", err)
+		}
+		// Verify Role and Company are loaded
+		if freshUserCompany.Role == nil {
+			return nil, errors.New("role is nil after reload")
+		}
+		if freshUserCompany.Company == nil {
+			return nil, errors.New("company is nil after reload")
+		}
+		// Update defaultCompany pointer to point to fresh data
+		defaultCompany = &freshUserCompany
 	}
 
 	// Generate tokens (nil userCompany for superadmin)
+	// At this point, defaultCompany should have Role and Company loaded for non-superadmin users
+	// Validate defaultCompany before generating token
+	if !user.IsSuperadmin {
+		if defaultCompany == nil {
+			return nil, errors.New("defaultCompany is nil for non-superadmin user")
+		}
+		if defaultCompany.CompanyID == (uuid.UUID{}) {
+			return nil, errors.New("defaultCompany.CompanyID is empty")
+		}
+		if defaultCompany.RoleID == (uuid.UUID{}) {
+			return nil, errors.New("defaultCompany.RoleID is empty")
+		}
+		// Always reload to ensure fresh data before token generation
+		db := config.GetDBConnection()
+		if err := db.Preload("Role").Preload("Company").First(defaultCompany, "id = ?", defaultCompany.ID).Error; err != nil {
+			return nil, fmt.Errorf("failed to load role or company before token generation: %v", err)
+		}
+		// Final validation
+		if defaultCompany.Role == nil {
+			return nil, errors.New("role is nil after final reload")
+		}
+		if defaultCompany.Company == nil {
+			return nil, errors.New("company is nil after final reload")
+		}
+	}
 	accessToken, err := service.generateToken(user, defaultCompany, "access")
 	if err != nil {
 		return nil, err
@@ -404,11 +481,11 @@ func (service *AuthService) Login(ctx context.Context, request *LoginRequest) (*
 	}
 
 	return &LoginResponse{
-		AccessToken:         accessToken,
-		RefreshToken:        refreshToken,
-		ExpiresIn:           86400, // 24 hours in seconds
-		TokenType:           "Bearer",
-		PendingInvitations:  pendingInvitations,
+		AccessToken:        accessToken,
+		RefreshToken:       refreshToken,
+		ExpiresIn:          86400, // 24 hours in seconds
+		TokenType:          "Bearer",
+		PendingInvitations: pendingInvitations,
 	}, nil
 }
 
@@ -439,13 +516,72 @@ func (service *AuthService) SetSession(ctx context.Context, userID uuid.UUID, co
 	return nil
 }
 
-func (service *AuthService) GetSession(userID uuid.UUID) (*GetSessionResponse, error) {
+func (service *AuthService) GetSession(userID uuid.UUID, companyID uuid.UUID) (*GetSessionResponse, error) {
 	user := &model.User{}
-	preload := true
+	preload := false // Don't preload deprecated Role/Company from users table
 	if err := service.repository.FindById(userID, user, preload); err != nil {
 		helper.Exception(err)
 		return nil, err
 	}
 
-	return NewGetSessionResponse(user, []*SessionResponse{}), nil
+	var currentCompany *model.Company
+	var userCompany model.UserCompany
+
+	// For non-superadmin users, load role from user_companies
+	if !user.IsSuperadmin {
+		db := config.GetDBConnection()
+
+		// Try to load from provided companyID first
+		if companyID != (uuid.UUID{}) {
+			if err := db.Where("user_id = ? AND company_id = ? AND deleted_at IS NULL", userID, companyID).
+				Preload("Role").
+				Preload("Role.Permissions").
+				Preload("Company").
+				First(&userCompany).Error; err == nil {
+				if userCompany.Role != nil {
+					// Assign role to user for response
+					user.Role = userCompany.Role
+					user.RoleID = userCompany.RoleID
+				}
+				if userCompany.Company != nil {
+					currentCompany = userCompany.Company
+				}
+			}
+		}
+
+		// If currentCompany or role still not loaded, try to get default company
+		if currentCompany == nil || user.Role == nil {
+			userCompanyRepo := userCompanyFeature.NewUserCompanyRepository()
+			defaultCompany, err := userCompanyRepo.FindDefaultByUser(context.Background(), userID)
+			if err == nil && defaultCompany != nil {
+				if user.Role == nil && defaultCompany.Role != nil {
+					// Use role from default company (already preloaded)
+					user.Role = defaultCompany.Role
+					user.RoleID = defaultCompany.RoleID
+				}
+				if currentCompany == nil && defaultCompany.Company != nil {
+					// Use company from default company (already preloaded)
+					currentCompany = defaultCompany.Company
+				}
+			}
+		}
+
+		// If still no currentCompany or role, try to get first available company
+		if currentCompany == nil || user.Role == nil {
+			userCompanies, err := userCompanyFeature.NewUserCompanyRepository().FindByUser(context.Background(), userID)
+			if err == nil && len(userCompanies) > 0 {
+				if user.Role == nil && userCompanies[0].Role != nil {
+					// Use role from first company (already preloaded)
+					user.Role = userCompanies[0].Role
+					user.RoleID = userCompanies[0].RoleID
+				}
+				if currentCompany == nil && userCompanies[0].Company != nil {
+					// Use company from first company (already preloaded)
+					currentCompany = userCompanies[0].Company
+				}
+			}
+		}
+	}
+
+	return NewGetSessionResponse(user, []*SessionResponse{}, currentCompany), nil
 }

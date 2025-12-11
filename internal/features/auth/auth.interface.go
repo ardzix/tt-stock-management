@@ -19,7 +19,7 @@ type IHandler interface {
 type IService interface {
 	Register(request *RegisterRequest) (*RegisterResponse, error)
 	Login(ctx context.Context, request *LoginRequest) (*LoginResponse, error)
-	GetSession(userID uuid.UUID) (*GetSessionResponse, error)
+	GetSession(userID uuid.UUID, companyID uuid.UUID) (*GetSessionResponse, error)
 	RefreshToken(ctx context.Context, request *RefreshTokenRequest) (*LoginResponse, error)
 	UpdatePassword(userID uuid.UUID, request *UpdatePasswordRequest) error
 }

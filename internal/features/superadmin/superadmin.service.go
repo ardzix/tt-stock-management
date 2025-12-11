@@ -93,6 +93,65 @@ func (s *superadminService) CreateUser(ctx context.Context, req *CreateUserReque
 		return nil, err
 	}
 
+	// If not superadmin, assign user to company with Admin role
+	if !req.IsSuperadmin && req.CompanyID != "" {
+		companyID, err := uuid.Parse(req.CompanyID)
+		if err != nil {
+			return nil, errors.New("invalid company_id format")
+		}
+
+		// Verify company exists
+		company, err := s.repo.GetCompanyByID(ctx, companyID)
+		if err != nil || company == nil {
+			return nil, errors.New("company not found")
+		}
+
+		// Get global Admin role
+		db := config.GetDBConnection()
+		var adminRole model.Role
+		if err := db.Where("company_id IS NULL AND LOWER(name) = ?", "admin").First(&adminRole).Error; err != nil {
+			// If Admin role doesn't exist, seed global roles first
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				if err := roleFeature.SeedGlobalRoles(); err != nil {
+					return nil, errors.New("failed to seed global roles")
+				}
+				// Try again after seeding
+				if err := db.Where("company_id IS NULL AND LOWER(name) = ?", "admin").First(&adminRole).Error; err != nil {
+					return nil, errors.New("failed to find Admin role")
+				}
+			} else {
+				return nil, errors.New("failed to find Admin role")
+			}
+		}
+
+		// Check if user_company entry already exists
+		var existingUserCompany model.UserCompany
+		if err := db.Where("user_id = ? AND company_id = ?", user.ID, companyID).First(&existingUserCompany).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				// Create user_company entry
+				userCompany := &model.UserCompany{
+					UserID:    user.ID,
+					CompanyID: companyID,
+					RoleID:    adminRole.ID,
+					IsDefault: true,
+				}
+				if err := s.repo.AssignUserToCompany(ctx, userCompany); err != nil {
+					return nil, errors.New("failed to assign user to company")
+				}
+			} else {
+				return nil, errors.New("failed to check user company assignment")
+			}
+		} else {
+			// Update existing entry
+			existingUserCompany.RoleID = adminRole.ID
+			existingUserCompany.IsDefault = true
+			db := config.GetDBConnection()
+			if err := db.Save(&existingUserCompany).Error; err != nil {
+				return nil, errors.New("failed to update user company assignment")
+			}
+		}
+	}
+
 	// Reload with relations
 	user, _ = s.repo.GetUserByID(ctx, user.ID)
 	return ToUserDetailResponse(user), nil
@@ -128,6 +187,76 @@ func (s *superadminService) UpdateUser(ctx context.Context, id uuid.UUID, req *U
 
 	if err := s.repo.UpdateUser(ctx, user); err != nil {
 		return nil, err
+	}
+
+	// Handle company assignment based on IsSuperadmin flag
+	db := config.GetDBConnection()
+	
+	if req.IsSuperadmin {
+		// If user is now superadmin, remove all company associations
+		if err := db.Where("user_id = ?", user.ID).Delete(&model.UserCompany{}).Error; err != nil {
+			return nil, errors.New("failed to remove user from companies")
+		}
+	} else if req.CompanyID != "" {
+		// If not superadmin, assign/update company association
+		companyID, err := uuid.Parse(req.CompanyID)
+		if err != nil {
+			return nil, errors.New("invalid company_id format")
+		}
+
+		// Verify company exists
+		company, err := s.repo.GetCompanyByID(ctx, companyID)
+		if err != nil || company == nil {
+			return nil, errors.New("company not found")
+		}
+
+		// Get global Admin role
+		var adminRole model.Role
+		if err := db.Where("company_id IS NULL AND LOWER(name) = ?", "admin").First(&adminRole).Error; err != nil {
+			// If Admin role doesn't exist, seed global roles first
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				if err := roleFeature.SeedGlobalRoles(); err != nil {
+					return nil, errors.New("failed to seed global roles")
+				}
+				// Try again after seeding
+				if err := db.Where("company_id IS NULL AND LOWER(name) = ?", "admin").First(&adminRole).Error; err != nil {
+					return nil, errors.New("failed to find Admin role")
+				}
+			} else {
+				return nil, errors.New("failed to find Admin role")
+			}
+		}
+
+		// Check if user_company entry already exists
+		var existingUserCompany model.UserCompany
+		if err := db.Where("user_id = ? AND company_id = ?", user.ID, companyID).First(&existingUserCompany).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				// Create user_company entry
+				userCompany := &model.UserCompany{
+					UserID:    user.ID,
+					CompanyID: companyID,
+					RoleID:    adminRole.ID,
+					IsDefault: true,
+				}
+				if err := s.repo.AssignUserToCompany(ctx, userCompany); err != nil {
+					return nil, errors.New("failed to assign user to company")
+				}
+			} else {
+				return nil, errors.New("failed to check user company assignment")
+			}
+		} else {
+			// Update existing entry
+			existingUserCompany.RoleID = adminRole.ID
+			existingUserCompany.IsDefault = true
+			if err := db.Save(&existingUserCompany).Error; err != nil {
+				return nil, errors.New("failed to update user company assignment")
+			}
+		}
+
+		// Remove user from other companies (keep only the specified company)
+		if err := db.Where("user_id = ? AND company_id != ?", user.ID, companyID).Delete(&model.UserCompany{}).Error; err != nil {
+			return nil, errors.New("failed to remove user from other companies")
+		}
 	}
 
 	// Reload with relations
@@ -577,8 +706,22 @@ func (s *superadminService) ListTransactions(ctx context.Context, req *ListTrans
 
 	companyMap, _ := s.loadCompanyNames(ctx, itemsCompanyIDsFromTransactions(items))
 
+	// Calculate totals from transaction lines
+	var totalIn float64
+	var totalOut float64
+
 	respData := make([]TransactionListItem, 0, len(items))
 	for _, it := range items {
+		// Accumulate totals based on transaction type and line quantities
+		for _, line := range it.Lines {
+			switch it.TrxType {
+			case model.TrxTypeIn, model.TrxTypeAdjustIn:
+				totalIn += line.Qty
+			case model.TrxTypeOut, model.TrxTypeAdjustOut:
+				totalOut += line.Qty
+			}
+		}
+
 		respData = append(respData, TransactionListItem{
 			ID:        it.ID,
 			Company:   companyMap[it.CompanyID],
@@ -592,11 +735,14 @@ func (s *superadminService) ListTransactions(ctx context.Context, req *ListTrans
 	}
 
 	return &ListTransactionsResponse{
-		Data:       respData,
-		Total:      total,
-		Page:       page,
-		Limit:      limit,
-		TotalPages: totalPages,
+		Data:             respData,
+		Total:            total,
+		Page:             page,
+		Limit:            limit,
+		TotalPages:       totalPages,
+		TotalIn:          totalIn,
+		TotalOut:         totalOut,
+		TotalInHandStock: totalIn - totalOut,
 	}, nil
 }
 

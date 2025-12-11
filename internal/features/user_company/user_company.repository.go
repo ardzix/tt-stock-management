@@ -42,7 +42,7 @@ func (r *UserCompanyRepository) FindByUser(ctx context.Context, userID uuid.UUID
 	err := r.db.WithContext(ctx).
 		Preload("Company").
 		Preload("Role").
-		Where("user_id = ?", userID).
+		Where("user_id = ? AND deleted_at IS NULL", userID).
 		Find(&userCompanies).Error
 	return userCompanies, err
 }
@@ -51,7 +51,9 @@ func (r *UserCompanyRepository) FindByUser(ctx context.Context, userID uuid.UUID
 func (r *UserCompanyRepository) FindDefaultByUser(ctx context.Context, userID uuid.UUID) (*model.UserCompany, error) {
 	var uc model.UserCompany
 	err := r.db.WithContext(ctx).
-		Where("user_id = ? AND is_default = ?", userID, true).
+		Where("user_id = ? AND is_default = ? AND deleted_at IS NULL", userID, true).
+		Preload("Role").
+		Preload("Company").
 		First(&uc).Error
 	if err != nil {
 		return nil, err

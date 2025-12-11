@@ -68,7 +68,11 @@ func (r *superadminRepository) GetUserByID(ctx context.Context, id uuid.UUID) (*
 }
 
 func (r *superadminRepository) CreateUser(ctx context.Context, user *model.User) error {
-	return r.db.WithContext(ctx).Create(user).Error
+	// Only insert essential fields to avoid foreign key constraint violations
+	// RoleID and CompanyID are deprecated, managed by user_companies table
+	return r.db.WithContext(ctx).
+		Select("id", "email", "password", "first_name", "last_name", "is_superadmin", "created_at", "updated_at").
+		Create(user).Error
 }
 
 func (r *superadminRepository) UpdateUser(ctx context.Context, user *model.User) error {
@@ -399,7 +403,8 @@ func (r *superadminRepository) ListTransactions(ctx context.Context, filter *Lis
 	}
 	offset := (page - 1) * limit
 
-	err := query.Order("trx_date DESC, created_at DESC").
+	err := query.Preload("Lines").
+		Order("trx_date DESC, created_at DESC").
 		Limit(limit).
 		Offset(offset).
 		Find(&items).Error

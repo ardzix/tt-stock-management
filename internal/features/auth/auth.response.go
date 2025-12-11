@@ -36,13 +36,20 @@ type SessionResponse struct {
 }
 
 type GetSessionResponse struct {
-	ID        uuid.UUID          `json:"id"`
-	FirstName string             `json:"first_name"`
-	LastName  string             `json:"last_name"`
-	CreatedAt string             `json:"created_at"`
-	UpdatedAt string             `json:"updated_at"`
-	Session   []*SessionResponse `json:"sessions,omitempty"`
-	Role      *Role              `json:"role"`
+	ID            uuid.UUID          `json:"id"`
+	Email         string             `json:"email"`
+	FirstName     string             `json:"first_name"`
+	LastName      string             `json:"last_name"`
+	CreatedAt     string             `json:"created_at"`
+	UpdatedAt     string             `json:"updated_at"`
+	Session       []*SessionResponse `json:"sessions,omitempty"`
+	Role          *Role              `json:"role"`
+	CurrentCompany *CurrentCompany   `json:"current_company,omitempty"`
+}
+
+type CurrentCompany struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
 }
 
 type Role struct {
@@ -56,11 +63,18 @@ type Company struct {
 	Permissions []*permission.Permission `json:"permissions"`
 }
 
-func NewGetSessionResponse(user *model.User, sessions []*SessionResponse) *GetSessionResponse {
+func NewGetSessionResponse(user *model.User, sessions []*SessionResponse, company *model.Company) *GetSessionResponse {
 	var permissions []*permission.Permission
-	roleID := user.RoleID
-	roleName := "Superadmin"
-	if user.Role != nil {
+	roleID := uuid.Nil
+	roleName := ""
+
+	// Check if user is superadmin
+	if user.IsSuperadmin {
+		roleName = "Superadmin"
+		// Superadmin has no role/permissions from company
+	} else if user.Role != nil {
+		// Regular user: use role from user_companies
+		roleID = user.Role.ID
 		roleName = user.Role.Name
 		for _, rolePermission := range user.Role.Permissions {
 			permissions = append(permissions, &permission.Permission{
@@ -72,8 +86,9 @@ func NewGetSessionResponse(user *model.User, sessions []*SessionResponse) *GetSe
 		}
 	}
 
-	return &GetSessionResponse{
+	response := &GetSessionResponse{
 		ID:        user.ID,
+		Email:     user.Email,
 		FirstName: user.FirstName,
 		LastName:  user.LastName,
 		CreatedAt: user.CreatedAt.String(),
@@ -85,4 +100,14 @@ func NewGetSessionResponse(user *model.User, sessions []*SessionResponse) *GetSe
 			Permissions: permissions,
 		},
 	}
+
+	// Add current company if provided
+	if company != nil {
+		response.CurrentCompany = &CurrentCompany{
+			ID:   company.ID,
+			Name: company.Name,
+		}
+	}
+
+	return response
 }

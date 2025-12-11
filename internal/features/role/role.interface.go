@@ -11,18 +11,12 @@ import (
 
 type IHandler interface {
 	Index(ctx *fiber.Ctx) error
-	Store(ctx *fiber.Ctx) error
 	Show(ctx *fiber.Ctx) error
-	Update(ctx *fiber.Ctx) error
-	Delete(ctx *fiber.Ctx) error
 }
 
 type IService interface {
 	Index(request *helper.PaginationRequest) (*helper.IndexResponse, error)
-	Store(request *RoleRequest) (*RoleResponse, error)
-	Update(id uuid.UUID, request *RoleRequest) (*RoleResponse, error)
 	Show(id uuid.UUID) (*RoleResponse, error)
-	Delete(id uuid.UUID) error
 }
 
 type IRepository interface {
