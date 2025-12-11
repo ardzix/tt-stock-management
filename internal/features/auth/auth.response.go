@@ -58,13 +58,18 @@ type Company struct {
 
 func NewGetSessionResponse(user *model.User, sessions []*SessionResponse) *GetSessionResponse {
 	var permissions []*permission.Permission
-	for _, rolePermission := range user.Role.Permissions {
-		permissions = append(permissions, &permission.Permission{
-			ID:    rolePermission.ID.String(),
-			Name:  rolePermission.Name,
-			Key:   rolePermission.Key,
-			Group: rolePermission.Group,
-		})
+	roleID := user.RoleID
+	roleName := "Superadmin"
+	if user.Role != nil {
+		roleName = user.Role.Name
+		for _, rolePermission := range user.Role.Permissions {
+			permissions = append(permissions, &permission.Permission{
+				ID:    rolePermission.ID.String(),
+				Name:  rolePermission.Name,
+				Key:   rolePermission.Key,
+				Group: rolePermission.Group,
+			})
+		}
 	}
 
 	return &GetSessionResponse{
@@ -75,8 +80,8 @@ func NewGetSessionResponse(user *model.User, sessions []*SessionResponse) *GetSe
 		UpdatedAt: user.UpdatedAt.String(),
 		Session:   sessions,
 		Role: &Role{
-			ID:          user.RoleID,
-			Name:        user.Role.Name,
+			ID:          roleID,
+			Name:        roleName,
 			Permissions: permissions,
 		},
 	}
