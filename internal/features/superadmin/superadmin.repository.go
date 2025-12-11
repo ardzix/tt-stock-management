@@ -276,3 +276,174 @@ func (r *superadminRepository) GetDashboard(ctx context.Context, req *DashboardR
 	return data, nil
 }
 
+// Data overview (superadmin read-only)
+func (r *superadminRepository) ListFacilities(ctx context.Context, filter *ListFacilitiesFilter) ([]*model.Facility, int64, error) {
+	var facilities []*model.Facility
+	var total int64
+
+	query := r.db.WithContext(ctx).Model(&model.Facility{})
+
+	if filter.CompanyID != nil {
+		query = query.Where("company_id = ?", *filter.CompanyID)
+	}
+	if filter.Search != "" {
+		like := "%" + filter.Search + "%"
+		query = query.Where("name ILIKE ? OR code ILIKE ?", like, like)
+	}
+
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	page := filter.Page
+	limit := filter.Limit
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 {
+		limit = 20
+	}
+	if limit > 100 {
+		limit = 100
+	}
+	offset := (page - 1) * limit
+
+	err := query.Order("created_at DESC").
+		Limit(limit).
+		Offset(offset).
+		Find(&facilities).Error
+	return facilities, total, err
+}
+
+func (r *superadminRepository) ListFacilitySKUs(ctx context.Context, filter *ListFacilitySKUFilter) ([]*model.FacilitySKU, int64, error) {
+	var items []*model.FacilitySKU
+	var total int64
+
+	query := r.db.WithContext(ctx).Model(&model.FacilitySKU{})
+
+	if filter.CompanyID != nil {
+		query = query.Where("company_id = ?", *filter.CompanyID)
+	}
+	if filter.FacilityID != nil {
+		query = query.Where("facility_id = ?", *filter.FacilityID)
+	}
+	if filter.SkuID != nil {
+		query = query.Where("sku_id = ?", *filter.SkuID)
+	}
+	if filter.Search != "" {
+		like := "%" + filter.Search + "%"
+		query = query.Where("description ILIKE ?", like)
+	}
+
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	page := filter.Page
+	limit := filter.Limit
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 {
+		limit = 20
+	}
+	if limit > 100 {
+		limit = 100
+	}
+	offset := (page - 1) * limit
+
+	err := query.Order("created_at DESC").
+		Limit(limit).
+		Offset(offset).
+		Find(&items).Error
+	return items, total, err
+}
+
+func (r *superadminRepository) ListTransactions(ctx context.Context, filter *ListTransactionsFilter) ([]*model.StockTransaction, int64, error) {
+	var items []*model.StockTransaction
+	var total int64
+
+	query := r.db.WithContext(ctx).Model(&model.StockTransaction{})
+
+	if filter.CompanyID != nil {
+		query = query.Where("company_id = ?", *filter.CompanyID)
+	}
+	if filter.FacilityID != nil {
+		query = query.Joins("JOIN stock_transaction_lines stl ON stl.transaction_id = stock_transactions.id").
+			Where("stl.facility_id = ?", *filter.FacilityID)
+	}
+	if filter.TrxType != "" {
+		query = query.Where("trx_type = ?", filter.TrxType)
+	}
+	if filter.DateFrom != nil {
+		query = query.Where("trx_date >= ?", filter.DateFrom)
+	}
+	if filter.DateTo != nil {
+		query = query.Where("trx_date <= ?", filter.DateTo)
+	}
+
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	page := filter.Page
+	limit := filter.Limit
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 {
+		limit = 20
+	}
+	if limit > 100 {
+		limit = 100
+	}
+	offset := (page - 1) * limit
+
+	err := query.Order("trx_date DESC, created_at DESC").
+		Limit(limit).
+		Offset(offset).
+		Find(&items).Error
+	return items, total, err
+}
+
+func (r *superadminRepository) ListStockOnHand(ctx context.Context, filter *ListStockOnHandFilter) ([]*model.StockBalance, int64, error) {
+	var items []*model.StockBalance
+	var total int64
+
+	query := r.db.WithContext(ctx).Model(&model.StockBalance{})
+
+	if filter.CompanyID != nil {
+		query = query.Where("company_id = ?", *filter.CompanyID)
+	}
+	if filter.FacilityID != nil {
+		query = query.Where("facility_id = ?", *filter.FacilityID)
+	}
+	if filter.SkuID != nil {
+		query = query.Where("sku_id = ?", *filter.SkuID)
+	}
+
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	page := filter.Page
+	limit := filter.Limit
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 {
+		limit = 20
+	}
+	if limit > 100 {
+		limit = 100
+	}
+	offset := (page - 1) * limit
+
+	err := query.Order("updated_at DESC").
+		Limit(limit).
+		Offset(offset).
+		Find(&items).Error
+	return items, total, err
+}
+
+

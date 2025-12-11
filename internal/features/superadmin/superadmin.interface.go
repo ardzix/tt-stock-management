@@ -3,6 +3,7 @@ package superadmin
 import (
 	"StockManagementServer/internal/model"
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -30,6 +31,12 @@ type SuperadminRepository interface {
 
 	// Dashboard
 	GetDashboard(ctx context.Context, req *DashboardRequest) (*DashboardData, error)
+
+	// Data overview (superadmin read-only)
+	ListFacilities(ctx context.Context, filter *ListFacilitiesFilter) ([]*model.Facility, int64, error)
+	ListFacilitySKUs(ctx context.Context, filter *ListFacilitySKUFilter) ([]*model.FacilitySKU, int64, error)
+	ListTransactions(ctx context.Context, filter *ListTransactionsFilter) ([]*model.StockTransaction, int64, error)
+	ListStockOnHand(ctx context.Context, filter *ListStockOnHandFilter) ([]*model.StockBalance, int64, error)
 }
 
 type DashboardData struct {
@@ -78,5 +85,46 @@ type SuperadminService interface {
 
 	// Dashboard
 	GetDashboard(ctx context.Context, req *DashboardRequest) (*DashboardResponse, error)
+
+	// Data overview (superadmin read-only)
+	ListFacilities(ctx context.Context, req *ListFacilitiesRequest) (*ListFacilitiesResponse, error)
+	ListFacilitySKUs(ctx context.Context, req *ListFacilitySKURequest) (*ListFacilitySKUResponse, error)
+	ListTransactions(ctx context.Context, req *ListTransactionsRequest) (*ListTransactionsResponse, error)
+	ListStockOnHand(ctx context.Context, req *ListStockOnHandRequest) (*ListStockOnHandResponse, error)
+}
+
+// Filters for repository (typed)
+type ListFacilitiesFilter struct {
+	CompanyID *uuid.UUID
+	Search    string
+	Page      int
+	Limit     int
+}
+
+type ListFacilitySKUFilter struct {
+	CompanyID  *uuid.UUID
+	FacilityID *uuid.UUID
+	SkuID      *uuid.UUID
+	Search     string
+	Page       int
+	Limit      int
+}
+
+type ListTransactionsFilter struct {
+	CompanyID  *uuid.UUID
+	FacilityID *uuid.UUID
+	TrxType    string
+	DateFrom   *time.Time
+	DateTo     *time.Time
+	Page       int
+	Limit      int
+}
+
+type ListStockOnHandFilter struct {
+	CompanyID  *uuid.UUID
+	FacilityID *uuid.UUID
+	SkuID      *uuid.UUID
+	Page       int
+	Limit      int
 }
 

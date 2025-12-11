@@ -55,7 +55,7 @@ definitions:
       company:
         allOf:
         - $ref: '#/definitions/auth.RegisterCompanyRequest'
-        description: 'Optional: jika ada, akan create company baru dan user jadi Owner'
+        description: 'Optional: jika ada, akan create company baru dan user jadi Admin'
       email:
         type: string
       first_name:
@@ -956,11 +956,109 @@ definitions:
       total_users:
         type: integer
     type: object
+  superadmin.FacilityListItem:
+    properties:
+      city:
+        type: string
+      code:
+        type: string
+      company_id:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+      status:
+        type: string
+    type: object
+  superadmin.FacilitySKUListItem:
+    properties:
+      company_id:
+        type: string
+      created_at:
+        type: string
+      description:
+        type: string
+      facility_id:
+        type: string
+      high_stock_threshold:
+        type: number
+      id:
+        type: string
+      low_stock_threshold:
+        type: number
+      sku_id:
+        type: string
+      status:
+        type: string
+    type: object
   superadmin.ListCompaniesResponse:
     properties:
       data:
         items:
           $ref: '#/definitions/superadmin.CompanySummaryResponse'
+        type: array
+      limit:
+        type: integer
+      page:
+        type: integer
+      total:
+        type: integer
+      total_pages:
+        type: integer
+    type: object
+  superadmin.ListFacilitiesResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/superadmin.FacilityListItem'
+        type: array
+      limit:
+        type: integer
+      page:
+        type: integer
+      total:
+        type: integer
+      total_pages:
+        type: integer
+    type: object
+  superadmin.ListFacilitySKUResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/superadmin.FacilitySKUListItem'
+        type: array
+      limit:
+        type: integer
+      page:
+        type: integer
+      total:
+        type: integer
+      total_pages:
+        type: integer
+    type: object
+  superadmin.ListStockOnHandResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/superadmin.StockOnHandItem'
+        type: array
+      limit:
+        type: integer
+      page:
+        type: integer
+      total:
+        type: integer
+      total_pages:
+        type: integer
+    type: object
+  superadmin.ListTransactionsResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/superadmin.TransactionListItem'
         type: array
       limit:
         type: integer
@@ -985,6 +1083,40 @@ definitions:
         type: integer
       total_pages:
         type: integer
+    type: object
+  superadmin.StockOnHandItem:
+    properties:
+      company_id:
+        type: string
+      facility_id:
+        type: string
+      id:
+        type: string
+      on_hand_qty:
+        type: number
+      sku_id:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  superadmin.TransactionListItem:
+    properties:
+      company_id:
+        type: string
+      created_at:
+        type: string
+      endpoint:
+        type: string
+      id:
+        type: string
+      purpose:
+        type: string
+      trx_date:
+        type: string
+      trx_no:
+        type: string
+      trx_type:
+        type: string
     type: object
   superadmin.UpdateCompanyRequest:
     properties:
@@ -1426,7 +1558,7 @@ paths:
       consumes:
       - application/json
       description: Register a new user account. If company data is provided, a new
-        company will be created and the user will be assigned as Owner. If no company
+        company will be created and the user will be assigned as Admin. If no company
         data is provided, the user will be created without a company and must be invited
         to join a company.
       parameters:
@@ -2327,8 +2459,9 @@ paths:
       - Import
   /api/v1/roles:
     get:
-      description: Get a paginated list of roles. This endpoint is public and does
-        not require authentication.
+      description: Get a paginated list of all roles from all companies. This endpoint
+        is public and read-only (for reference only, no create/update/delete operations
+        allowed).
       parameters:
       - default: 1
         description: Page number
@@ -2359,7 +2492,7 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/helper.Response'
-      summary: List all roles
+      summary: List all roles (Reference only)
       tags:
       - Role
     post:
@@ -2427,7 +2560,8 @@ paths:
       tags:
       - Role
     get:
-      description: Get details of a specific role
+      description: Get details of a specific role. This endpoint is public and read-only
+        (for reference only).
       parameters:
       - description: Role ID
         in: path
@@ -2453,9 +2587,7 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/helper.Response'
-      security:
-      - BearerAuth: []
-      summary: Get role by ID
+      summary: Get role by ID (Reference only)
       tags:
       - Role
     put:
@@ -3137,6 +3269,199 @@ paths:
       security:
       - BearerAuth: []
       summary: Get superadmin dashboard analytics (Superadmin only)
+      tags:
+      - Superadmin
+  /api/v1/superadmin/facilities:
+    get:
+      description: List facilities with optional filter by company and search
+      parameters:
+      - description: Filter by company ID
+        format: uuid
+        in: query
+        name: company_id
+        type: string
+      - description: Search by name/code
+        in: query
+        name: search
+        type: string
+      - default: 1
+        description: Page number
+        in: query
+        name: page
+        type: integer
+      - default: 20
+        description: Items per page
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/superadmin.ListFacilitiesResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: List all facilities (Superadmin only)
+      tags:
+      - Superadmin
+  /api/v1/superadmin/facility-skus:
+    get:
+      description: List facility SKUs with optional filters by company, facility,
+        sku
+      parameters:
+      - description: Filter by company ID
+        format: uuid
+        in: query
+        name: company_id
+        type: string
+      - description: Filter by facility ID
+        format: uuid
+        in: query
+        name: facility_id
+        type: string
+      - description: Filter by SKU ID
+        format: uuid
+        in: query
+        name: sku_id
+        type: string
+      - description: Search by description
+        in: query
+        name: search
+        type: string
+      - default: 1
+        description: Page number
+        in: query
+        name: page
+        type: integer
+      - default: 20
+        description: Items per page
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/superadmin.ListFacilitySKUResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: List facility SKUs (Superadmin only)
+      tags:
+      - Superadmin
+  /api/v1/superadmin/stock-on-hand:
+    get:
+      description: List stock balances with filters (company, facility, sku)
+      parameters:
+      - description: Filter by company ID
+        format: uuid
+        in: query
+        name: company_id
+        type: string
+      - description: Filter by facility ID
+        format: uuid
+        in: query
+        name: facility_id
+        type: string
+      - description: Filter by SKU ID
+        format: uuid
+        in: query
+        name: sku_id
+        type: string
+      - default: 1
+        description: Page number
+        in: query
+        name: page
+        type: integer
+      - default: 20
+        description: Items per page
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/superadmin.ListStockOnHandResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: List stock on hand (Superadmin only)
+      tags:
+      - Superadmin
+  /api/v1/superadmin/transactions:
+    get:
+      description: List stock transactions with filters (company, facility, trx_type,
+        date range)
+      parameters:
+      - description: Filter by company ID
+        format: uuid
+        in: query
+        name: company_id
+        type: string
+      - description: Filter by facility ID
+        format: uuid
+        in: query
+        name: facility_id
+        type: string
+      - description: Filter by trx_type (IN, OUT, ADJUST_IN, ADJUST_OUT)
+        in: query
+        name: trx_type
+        type: string
+      - description: Start date (YYYY-MM-DD)
+        format: date
+        in: query
+        name: date_from
+        type: string
+      - description: End date (YYYY-MM-DD)
+        format: date
+        in: query
+        name: date_to
+        type: string
+      - default: 1
+        description: Page number
+        in: query
+        name: page
+        type: integer
+      - default: 20
+        description: Items per page
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/superadmin.ListTransactionsResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: List stock transactions (Superadmin only)
       tags:
       - Superadmin
   /api/v1/superadmin/users:

@@ -278,23 +278,26 @@ func (service *AuthService) RefreshToken(ctx context.Context, request *RefreshTo
 		return nil, err
 	}
 
-	// Get user's default company with role and company info
-	userCompanyRepo := userCompanyFeature.NewUserCompanyRepository()
-	defaultCompany, err := userCompanyRepo.FindDefaultByUser(ctx, user.ID)
-	if err != nil {
-		// If no default company found, try to get first company
-		userCompanies, err := userCompanyRepo.FindByUser(ctx, user.ID)
-		if err != nil || len(userCompanies) == 0 {
-			return nil, errors.New("user is not associated with any company")
+	// Superadmin: no company required
+	var defaultCompany *model.UserCompany
+	if !user.IsSuperadmin {
+		userCompanyRepo := userCompanyFeature.NewUserCompanyRepository()
+		defaultCompany, err := userCompanyRepo.FindDefaultByUser(ctx, user.ID)
+		if err != nil {
+			// If no default company found, try to get first company
+			userCompanies, err := userCompanyRepo.FindByUser(ctx, user.ID)
+			if err != nil || len(userCompanies) == 0 {
+				return nil, errors.New("user is not associated with any company")
+			}
+			defaultCompany = &userCompanies[0]
 		}
-		defaultCompany = &userCompanies[0]
-	}
 
-	// Load role and company info for token
-	db := config.GetDBConnection()
-	if defaultCompany.Role == nil || defaultCompany.Company == nil {
-		if err := db.Preload("Role").Preload("Company").First(defaultCompany, "id = ?", defaultCompany.ID).Error; err != nil {
-			return nil, errors.New("failed to load role or company info")
+		// Load role and company info for token
+		db := config.GetDBConnection()
+		if defaultCompany.Role == nil || defaultCompany.Company == nil {
+			if err := db.Preload("Role").Preload("Company").First(defaultCompany, "id = ?", defaultCompany.ID).Error; err != nil {
+				return nil, errors.New("failed to load role or company info")
+			}
 		}
 	}
 
@@ -310,8 +313,12 @@ func (service *AuthService) RefreshToken(ctx context.Context, request *RefreshTo
 		return nil, err
 	}
 
-	// Store the token in session with company_id
-	err = service.SetSession(ctx, user.ID, defaultCompany.CompanyID, accessToken, time.Hour*24)
+	// Store the token in session with company_id (uuid.Nil for superadmin)
+	companyID := uuid.Nil
+	if defaultCompany != nil {
+		companyID = defaultCompany.CompanyID
+	}
+	err = service.SetSession(ctx, user.ID, companyID, accessToken, time.Hour*24)
 	if err != nil {
 		return nil, err
 	}
@@ -337,60 +344,71 @@ func (service *AuthService) Login(ctx context.Context, request *LoginRequest) (*
 		return nil, errors.New("invalid email or password")
 	}
 
-	// Get user's default company with role and company info
-	userCompanyRepo := userCompanyFeature.NewUserCompanyRepository()
-	defaultCompany, err := userCompanyRepo.FindDefaultByUser(ctx, user.ID)
-	if err != nil {
-		// If no default company found, try to get first company
-		userCompanies, err := userCompanyRepo.FindByUser(ctx, user.ID)
-		if err != nil || len(userCompanies) == 0 {
-			// Check if user has pending invitations
-			invitationRepo := companyInvitationFeature.NewCompanyInvitationRepository()
-			pendingInvitations, _ := invitationRepo.FindPendingByEmail(ctx, user.Email)
-			if len(pendingInvitations) > 0 {
-				return nil, errors.New("you need to accept a company invitation first. Please check your invitations")
+	// Superadmin: no company required
+	var defaultCompany *model.UserCompany
+	if !user.IsSuperadmin {
+		// Get user's default company with role and company info
+		userCompanyRepo := userCompanyFeature.NewUserCompanyRepository()
+		defaultCompany, err := userCompanyRepo.FindDefaultByUser(ctx, user.ID)
+		if err != nil {
+			// If no default company found, try to get first company
+			userCompanies, err := userCompanyRepo.FindByUser(ctx, user.ID)
+			if err != nil || len(userCompanies) == 0 {
+				// Check if user has pending invitations
+				invitationRepo := companyInvitationFeature.NewCompanyInvitationRepository()
+				pendingInvitations, _ := invitationRepo.FindPendingByEmail(ctx, user.Email)
+				if len(pendingInvitations) > 0 {
+					return nil, errors.New("you need to accept a company invitation first. Please check your invitations")
+				}
+				return nil, errors.New("you are not associated with any company. Please wait for an invitation or create a company")
 			}
-			return nil, errors.New("you are not associated with any company. Please wait for an invitation or create a company")
+			defaultCompany = &userCompanies[0]
 		}
-		defaultCompany = &userCompanies[0]
+
+		// Load role and company info for token
+		db := config.GetDBConnection()
+		if defaultCompany.Role == nil || defaultCompany.Company == nil {
+			if err := db.Preload("Role").Preload("Company").First(defaultCompany, "id = ?", defaultCompany.ID).Error; err != nil {
+				return nil, errors.New("failed to load role or company info")
+			}
+		}
 	}
 
-	// Load role and company info for token
-	db := config.GetDBConnection()
-	if defaultCompany.Role == nil || defaultCompany.Company == nil {
-		if err := db.Preload("Role").Preload("Company").First(defaultCompany, "id = ?", defaultCompany.ID).Error; err != nil {
-			return nil, errors.New("failed to load role or company info")
-		}
-	}
-
-	// Generate access token
+	// Generate tokens (nil userCompany for superadmin)
 	accessToken, err := service.generateToken(user, defaultCompany, "access")
 	if err != nil {
 		return nil, err
 	}
-
-	// Generate refresh token
 	refreshToken, err := service.generateToken(user, defaultCompany, "refresh")
 	if err != nil {
 		return nil, err
 	}
 
-	// Store the token in session with company_id
-	err = service.SetSession(ctx, user.ID, defaultCompany.CompanyID, accessToken, time.Hour*24)
+	// Store the token in session with company_id (uuid.Nil for superadmin)
+	companyID := uuid.Nil
+	if defaultCompany != nil {
+		companyID = defaultCompany.CompanyID
+	}
+	err = service.SetSession(ctx, user.ID, companyID, accessToken, time.Hour*24)
 	if err != nil {
 		return nil, err
 	}
 
-	// Get pending invitations count
-	invitationRepo := companyInvitationFeature.NewCompanyInvitationRepository()
-	pendingInvitations, _ := invitationRepo.FindPendingByEmail(ctx, user.Email)
+	// Get pending invitations count (superadmin: 0)
+	pendingInvitations := 0
+	if !user.IsSuperadmin {
+		invitationRepo := companyInvitationFeature.NewCompanyInvitationRepository()
+		if pending, err := invitationRepo.FindPendingByEmail(ctx, user.Email); err == nil {
+			pendingInvitations = len(pending)
+		}
+	}
 
 	return &LoginResponse{
 		AccessToken:         accessToken,
 		RefreshToken:        refreshToken,
 		ExpiresIn:           86400, // 24 hours in seconds
 		TokenType:           "Bearer",
-		PendingInvitations:  len(pendingInvitations),
+		PendingInvitations:  pendingInvitations,
 	}, nil
 }
 

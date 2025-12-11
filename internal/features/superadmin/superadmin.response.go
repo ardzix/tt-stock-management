@@ -97,6 +97,87 @@ type DashboardResponse struct {
 	CompanyTransactions []CompanyTransactionSummary `json:"company_transactions"`
 }
 
+// Data overview responses
+type FacilityListItem struct {
+	ID        uuid.UUID `json:"id"`
+	Company   SimpleRef `json:"company"`
+	Code      string    `json:"code"`
+	Name      string    `json:"name"`
+	City      string    `json:"city"`
+	Status    string    `json:"status"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type FacilitySKUListItem struct {
+	ID                 uuid.UUID `json:"id"`
+	Company            SimpleRef `json:"company"`
+	Facility           SimpleRef `json:"facility"`
+	SKU                SimpleRef `json:"sku"`
+	Description        string    `json:"description"`
+	LowStockThreshold  float64   `json:"low_stock_threshold"`
+	HighStockThreshold float64   `json:"high_stock_threshold"`
+	Status             string    `json:"status"`
+	CreatedAt          time.Time `json:"created_at"`
+}
+
+type TransactionListItem struct {
+	ID        uuid.UUID `json:"id"`
+	Company   SimpleRef `json:"company"`
+	TrxNo     string    `json:"trx_no"`
+	TrxType   string    `json:"trx_type"`
+	TrxDate   time.Time `json:"trx_date"`
+	Purpose   string    `json:"purpose"`
+	Endpoint  string    `json:"endpoint"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type StockOnHandItem struct {
+	ID        uuid.UUID `json:"id"`
+	Company   SimpleRef `json:"company"`
+	Facility  SimpleRef `json:"facility"`
+	SKU       SimpleRef `json:"sku"`
+	OnHandQty float64   `json:"on_hand_qty"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+type ListFacilitiesResponse struct {
+	Data       []FacilityListItem `json:"data"`
+	Total      int64              `json:"total"`
+	Page       int                `json:"page"`
+	Limit      int                `json:"limit"`
+	TotalPages int                `json:"total_pages"`
+}
+
+type ListFacilitySKUResponse struct {
+	Data       []FacilitySKUListItem `json:"data"`
+	Total      int64                 `json:"total"`
+	Page       int                   `json:"page"`
+	Limit      int                   `json:"limit"`
+	TotalPages int                   `json:"total_pages"`
+}
+
+type ListTransactionsResponse struct {
+	Data       []TransactionListItem `json:"data"`
+	Total      int64                 `json:"total"`
+	Page       int                   `json:"page"`
+	Limit      int                   `json:"limit"`
+	TotalPages int                   `json:"total_pages"`
+}
+
+type ListStockOnHandResponse struct {
+	Data       []StockOnHandItem `json:"data"`
+	Total      int64             `json:"total"`
+	Page       int               `json:"page"`
+	Limit      int               `json:"limit"`
+	TotalPages int               `json:"total_pages"`
+}
+
+// SimpleRef is a lightweight reference object (id + name)
+type SimpleRef struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+}
+
 type DailyTransactionByCompany struct {
 	CompanyID   uuid.UUID `json:"company_id"`
 	CompanyName string    `json:"company_name"`

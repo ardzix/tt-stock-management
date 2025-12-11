@@ -95,6 +95,12 @@ func RouteV1(r fiber.Router) {
 	// Dashboard
 	superadminRoute.Get("/dashboard", superadminHandler.GetDashboard)
 
+	// Data overview (superadmin read-only)
+	superadminRoute.Get("/facilities", superadminHandler.ListFacilities)
+	superadminRoute.Get("/facility-skus", superadminHandler.ListFacilitySKUs)
+	superadminRoute.Get("/transactions", superadminHandler.ListTransactions)
+	superadminRoute.Get("/stock-on-hand", superadminHandler.ListStockOnHand)
+
 	// Company routes - require CompanyRoleMiddleware
 	companyRoute := authRoute.Group("", middleware.CompanyRoleMiddleware)
 	

@@ -426,3 +426,115 @@ func (h *SuperadminHandler) GetDashboard(c *fiber.Ctx) error {
 	return helper.SendSuccess(c, fiber.StatusOK, "Dashboard data retrieved successfully", result)
 }
 
+// Data overview (superadmin read-only)
+
+// ListFacilities godoc
+// @Summary List all facilities (Superadmin only)
+// @Description List facilities with optional filter by company and search
+// @Tags Superadmin
+// @Produce json
+// @Security BearerAuth
+// @Param company_id query string false "Filter by company ID" format(uuid)
+// @Param search query string false "Search by name/code"
+// @Param page query int false "Page number" default(1)
+// @Param limit query int false "Items per page" default(20)
+// @Success 200 {object} helper.Response{data=ListFacilitiesResponse}
+// @Router /api/v1/superadmin/facilities [get]
+func (h *SuperadminHandler) ListFacilities(c *fiber.Ctx) error {
+	var req ListFacilitiesRequest
+	if err := c.QueryParser(&req); err != nil {
+		return helper.SendBadRequest(c, "Invalid query parameters")
+	}
+
+	result, err := h.service.ListFacilities(c.Context(), &req)
+	if err != nil {
+		return helper.SendInternalServerError(c, err.Error())
+	}
+
+	return helper.SendSuccess(c, fiber.StatusOK, "Facilities retrieved successfully", result)
+}
+
+// ListFacilitySKUs godoc
+// @Summary List facility SKUs (Superadmin only)
+// @Description List facility SKUs with optional filters by company, facility, sku
+// @Tags Superadmin
+// @Produce json
+// @Security BearerAuth
+// @Param company_id query string false "Filter by company ID" format(uuid)
+// @Param facility_id query string false "Filter by facility ID" format(uuid)
+// @Param sku_id query string false "Filter by SKU ID" format(uuid)
+// @Param search query string false "Search by description"
+// @Param page query int false "Page number" default(1)
+// @Param limit query int false "Items per page" default(20)
+// @Success 200 {object} helper.Response{data=ListFacilitySKUResponse}
+// @Router /api/v1/superadmin/facility-skus [get]
+func (h *SuperadminHandler) ListFacilitySKUs(c *fiber.Ctx) error {
+	var req ListFacilitySKURequest
+	if err := c.QueryParser(&req); err != nil {
+		return helper.SendBadRequest(c, "Invalid query parameters")
+	}
+
+	result, err := h.service.ListFacilitySKUs(c.Context(), &req)
+	if err != nil {
+		return helper.SendInternalServerError(c, err.Error())
+	}
+
+	return helper.SendSuccess(c, fiber.StatusOK, "Facility SKUs retrieved successfully", result)
+}
+
+// ListTransactions godoc
+// @Summary List stock transactions (Superadmin only)
+// @Description List stock transactions with filters (company, facility, trx_type, date range)
+// @Tags Superadmin
+// @Produce json
+// @Security BearerAuth
+// @Param company_id query string false "Filter by company ID" format(uuid)
+// @Param facility_id query string false "Filter by facility ID" format(uuid)
+// @Param trx_type query string false "Filter by trx_type (IN, OUT, ADJUST_IN, ADJUST_OUT)"
+// @Param date_from query string false "Start date (YYYY-MM-DD)" format(date)
+// @Param date_to query string false "End date (YYYY-MM-DD)" format(date)
+// @Param page query int false "Page number" default(1)
+// @Param limit query int false "Items per page" default(20)
+// @Success 200 {object} helper.Response{data=ListTransactionsResponse}
+// @Router /api/v1/superadmin/transactions [get]
+func (h *SuperadminHandler) ListTransactions(c *fiber.Ctx) error {
+	var req ListTransactionsRequest
+	if err := c.QueryParser(&req); err != nil {
+		return helper.SendBadRequest(c, "Invalid query parameters")
+	}
+
+	result, err := h.service.ListTransactions(c.Context(), &req)
+	if err != nil {
+		return helper.SendInternalServerError(c, err.Error())
+	}
+
+	return helper.SendSuccess(c, fiber.StatusOK, "Transactions retrieved successfully", result)
+}
+
+// ListStockOnHand godoc
+// @Summary List stock on hand (Superadmin only)
+// @Description List stock balances with filters (company, facility, sku)
+// @Tags Superadmin
+// @Produce json
+// @Security BearerAuth
+// @Param company_id query string false "Filter by company ID" format(uuid)
+// @Param facility_id query string false "Filter by facility ID" format(uuid)
+// @Param sku_id query string false "Filter by SKU ID" format(uuid)
+// @Param page query int false "Page number" default(1)
+// @Param limit query int false "Items per page" default(20)
+// @Success 200 {object} helper.Response{data=ListStockOnHandResponse}
+// @Router /api/v1/superadmin/stock-on-hand [get]
+func (h *SuperadminHandler) ListStockOnHand(c *fiber.Ctx) error {
+	var req ListStockOnHandRequest
+	if err := c.QueryParser(&req); err != nil {
+		return helper.SendBadRequest(c, "Invalid query parameters")
+	}
+
+	result, err := h.service.ListStockOnHand(c.Context(), &req)
+	if err != nil {
+		return helper.SendInternalServerError(c, err.Error())
+	}
+
+	return helper.SendSuccess(c, fiber.StatusOK, "Stock on hand retrieved successfully", result)
+}
+

@@ -7,7 +7,9 @@ import (
 	"StockManagementServer/pkg/helper"
 	"context"
 	"errors"
+	"time"
 
+	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
@@ -407,5 +409,398 @@ func (s *superadminService) GetDashboard(ctx context.Context, req *DashboardRequ
 		DailyTransactions: dailyTxns,
 		CompanyTransactions: companyTxns,
 	}, nil
+}
+
+// Data overview (superadmin read-only)
+func (s *superadminService) ListFacilities(ctx context.Context, req *ListFacilitiesRequest) (*ListFacilitiesResponse, error) {
+	page, limit := normalizePagination(req.Page, req.Limit)
+	filter := &ListFacilitiesFilter{
+		Page:  page,
+		Limit: limit,
+	}
+	if req.CompanyID != "" {
+		if id, err := uuid.Parse(req.CompanyID); err == nil {
+			filter.CompanyID = &id
+		} else {
+			return nil, helper.NewCustomError(fiber.StatusBadRequest, "invalid company_id")
+		}
+	}
+	filter.Search = req.Search
+
+	items, total, err := s.repo.ListFacilities(ctx, filter)
+	if err != nil {
+		return nil, err
+	}
+
+	totalPages := int(total) / limit
+	if int(total)%limit > 0 {
+		totalPages++
+	}
+
+	respData := make([]FacilityListItem, 0, len(items))
+	companyMap, _ := s.loadCompanyNames(ctx, itemsCompanyIDsFromFacilities(items))
+	for _, f := range items {
+		company := companyMap[f.CompanyID]
+		respData = append(respData, FacilityListItem{
+			ID:        f.ID,
+			Company:   company,
+			Code:      f.Code,
+			Name:      f.Name,
+			City:      f.City,
+			Status:    f.Status,
+			CreatedAt: f.CreatedAt,
+		})
+	}
+
+	return &ListFacilitiesResponse{
+		Data:       respData,
+		Total:      total,
+		Page:       page,
+		Limit:      limit,
+		TotalPages: totalPages,
+	}, nil
+}
+
+func (s *superadminService) ListFacilitySKUs(ctx context.Context, req *ListFacilitySKURequest) (*ListFacilitySKUResponse, error) {
+	page, limit := normalizePagination(req.Page, req.Limit)
+	filter := &ListFacilitySKUFilter{
+		Page:   page,
+		Limit:  limit,
+		Search: req.Search,
+	}
+	if req.CompanyID != "" {
+		if id, err := uuid.Parse(req.CompanyID); err == nil {
+			filter.CompanyID = &id
+		} else {
+			return nil, helper.NewCustomError(fiber.StatusBadRequest, "invalid company_id")
+		}
+	}
+	if req.FacilityID != "" {
+		if id, err := uuid.Parse(req.FacilityID); err == nil {
+			filter.FacilityID = &id
+		} else {
+			return nil, helper.NewCustomError(fiber.StatusBadRequest, "invalid facility_id")
+		}
+	}
+	if req.SkuID != "" {
+		if id, err := uuid.Parse(req.SkuID); err == nil {
+			filter.SkuID = &id
+		} else {
+			return nil, helper.NewCustomError(fiber.StatusBadRequest, "invalid sku_id")
+		}
+	}
+
+	items, total, err := s.repo.ListFacilitySKUs(ctx, filter)
+	if err != nil {
+		return nil, err
+	}
+
+	totalPages := int(total) / limit
+	if int(total)%limit > 0 {
+		totalPages++
+	}
+
+	companyMap, _ := s.loadCompanyNames(ctx, itemsCompanyIDsFromFacilitySKUs(items))
+	facilityMap, _ := s.loadFacilityNames(ctx, itemsFacilityIDsFromFacilitySKUs(items))
+	skuMap, _ := s.loadSKUNames(ctx, itemsSKUIDsFromFacilitySKUs(items))
+
+	respData := make([]FacilitySKUListItem, 0, len(items))
+	for _, it := range items {
+		respData = append(respData, FacilitySKUListItem{
+			ID:                 it.ID,
+			Company:            companyMap[it.CompanyID],
+			Facility:           facilityMap[it.FacilityID],
+			SKU:                skuMap[it.SkuId],
+			Description:        it.Description,
+			LowStockThreshold:  it.LowStockThreshold,
+			HighStockThreshold: it.HighStockThreshold,
+			Status:             it.Status,
+			CreatedAt:          it.CreatedAt,
+		})
+	}
+
+	return &ListFacilitySKUResponse{
+		Data:       respData,
+		Total:      total,
+		Page:       page,
+		Limit:      limit,
+		TotalPages: totalPages,
+	}, nil
+}
+
+func (s *superadminService) ListTransactions(ctx context.Context, req *ListTransactionsRequest) (*ListTransactionsResponse, error) {
+	page, limit := normalizePagination(req.Page, req.Limit)
+	filter := &ListTransactionsFilter{
+		Page:    page,
+		Limit:   limit,
+		TrxType: req.TrxType,
+	}
+
+	if req.CompanyID != "" {
+		if id, err := uuid.Parse(req.CompanyID); err == nil {
+			filter.CompanyID = &id
+		} else {
+			return nil, helper.NewCustomError(fiber.StatusBadRequest, "invalid company_id")
+		}
+	}
+	if req.FacilityID != "" {
+		if id, err := uuid.Parse(req.FacilityID); err == nil {
+			filter.FacilityID = &id
+		} else {
+			return nil, helper.NewCustomError(fiber.StatusBadRequest, "invalid facility_id")
+		}
+	}
+	if req.DateFrom != "" {
+		if t, err := time.Parse("2006-01-02", req.DateFrom); err == nil {
+			filter.DateFrom = &t
+		} else {
+			return nil, helper.NewCustomError(fiber.StatusBadRequest, "invalid date_from format, use YYYY-MM-DD")
+		}
+	}
+	if req.DateTo != "" {
+		if t, err := time.Parse("2006-01-02", req.DateTo); err == nil {
+			filter.DateTo = &t
+		} else {
+			return nil, helper.NewCustomError(fiber.StatusBadRequest, "invalid date_to format, use YYYY-MM-DD")
+		}
+	}
+
+	items, total, err := s.repo.ListTransactions(ctx, filter)
+	if err != nil {
+		return nil, err
+	}
+
+	totalPages := int(total) / limit
+	if int(total)%limit > 0 {
+		totalPages++
+	}
+
+	companyMap, _ := s.loadCompanyNames(ctx, itemsCompanyIDsFromTransactions(items))
+
+	respData := make([]TransactionListItem, 0, len(items))
+	for _, it := range items {
+		respData = append(respData, TransactionListItem{
+			ID:        it.ID,
+			Company:   companyMap[it.CompanyID],
+			TrxNo:     it.TrxNo,
+			TrxType:   it.TrxType,
+			TrxDate:   it.TrxDate,
+			Purpose:   it.Purpose,
+			Endpoint:  it.Endpoint,
+			CreatedAt: it.CreatedAt,
+		})
+	}
+
+	return &ListTransactionsResponse{
+		Data:       respData,
+		Total:      total,
+		Page:       page,
+		Limit:      limit,
+		TotalPages: totalPages,
+	}, nil
+}
+
+func (s *superadminService) ListStockOnHand(ctx context.Context, req *ListStockOnHandRequest) (*ListStockOnHandResponse, error) {
+	page, limit := normalizePagination(req.Page, req.Limit)
+	filter := &ListStockOnHandFilter{
+		Page:  page,
+		Limit: limit,
+	}
+	if req.CompanyID != "" {
+		if id, err := uuid.Parse(req.CompanyID); err == nil {
+			filter.CompanyID = &id
+		} else {
+			return nil, helper.NewCustomError(fiber.StatusBadRequest, "invalid company_id")
+		}
+	}
+	if req.FacilityID != "" {
+		if id, err := uuid.Parse(req.FacilityID); err == nil {
+			filter.FacilityID = &id
+		} else {
+			return nil, helper.NewCustomError(fiber.StatusBadRequest, "invalid facility_id")
+		}
+	}
+	if req.SkuID != "" {
+		if id, err := uuid.Parse(req.SkuID); err == nil {
+			filter.SkuID = &id
+		} else {
+			return nil, helper.NewCustomError(fiber.StatusBadRequest, "invalid sku_id")
+		}
+	}
+
+	items, total, err := s.repo.ListStockOnHand(ctx, filter)
+	if err != nil {
+		return nil, err
+	}
+
+	totalPages := int(total) / limit
+	if int(total)%limit > 0 {
+		totalPages++
+	}
+
+	companyMap, _ := s.loadCompanyNames(ctx, itemsCompanyIDsFromStockBalances(items))
+	facilityMap, _ := s.loadFacilityNames(ctx, itemsFacilityIDsFromStockBalances(items))
+	skuMap, _ := s.loadSKUNames(ctx, itemsSKUIDsFromStockBalances(items))
+
+	respData := make([]StockOnHandItem, 0, len(items))
+	for _, it := range items {
+		respData = append(respData, StockOnHandItem{
+			ID:        it.ID,
+			Company:   companyMap[it.CompanyID],
+			Facility:  facilityMap[it.FacilityID],
+			SKU:       skuMap[it.SkuId],
+			OnHandQty: it.OnHandQty,
+			UpdatedAt: it.UpdatedAt,
+		})
+	}
+
+	return &ListStockOnHandResponse{
+		Data:       respData,
+		Total:      total,
+		Page:       page,
+		Limit:      limit,
+		TotalPages: totalPages,
+	}, nil
+}
+
+// normalizePagination ensures consistent pagination defaults for service layer
+func normalizePagination(page, limit int) (int, int) {
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 {
+		limit = 20
+	}
+	if limit > 100 {
+		limit = 100
+	}
+	return page, limit
+}
+
+// --- helpers to load reference names in batch ---
+
+func (s *superadminService) loadCompanyNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]SimpleRef, error) {
+	res := make(map[uuid.UUID]SimpleRef)
+	if len(ids) == 0 {
+		return res, nil
+	}
+	unique := dedupUUID(ids)
+	var companies []model.Company
+	if err := config.GetDBConnection().WithContext(ctx).Select("id", "name").Where("id IN ?", unique).Find(&companies).Error; err != nil {
+		return res, err
+	}
+	for _, c := range companies {
+		res[c.ID] = SimpleRef{ID: c.ID, Name: c.Name}
+	}
+	return res, nil
+}
+
+func (s *superadminService) loadFacilityNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]SimpleRef, error) {
+	res := make(map[uuid.UUID]SimpleRef)
+	if len(ids) == 0 {
+		return res, nil
+	}
+	unique := dedupUUID(ids)
+	var facilities []model.Facility
+	if err := config.GetDBConnection().WithContext(ctx).Select("id", "name").Where("id IN ?", unique).Find(&facilities).Error; err != nil {
+		return res, err
+	}
+	for _, f := range facilities {
+		res[f.ID] = SimpleRef{ID: f.ID, Name: f.Name}
+	}
+	return res, nil
+}
+
+func (s *superadminService) loadSKUNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]SimpleRef, error) {
+	res := make(map[uuid.UUID]SimpleRef)
+	if len(ids) == 0 {
+		return res, nil
+	}
+	unique := dedupUUID(ids)
+	var skus []model.SKU
+	if err := config.GetDBConnection().WithContext(ctx).Select("id", "name").Where("id IN ?", unique).Find(&skus).Error; err != nil {
+		return res, err
+	}
+	for _, ssku := range skus {
+		res[ssku.ID] = SimpleRef{ID: ssku.ID, Name: ssku.Name}
+	}
+	return res, nil
+}
+
+// gather ids helpers
+func dedupUUID(ids []uuid.UUID) []uuid.UUID {
+	m := make(map[uuid.UUID]struct{}, len(ids))
+	for _, id := range ids {
+		m[id] = struct{}{}
+	}
+	out := make([]uuid.UUID, 0, len(m))
+	for id := range m {
+		out = append(out, id)
+	}
+	return out
+}
+
+func itemsCompanyIDsFromFacilities(items []*model.Facility) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(items))
+	for _, it := range items {
+		ids = append(ids, it.CompanyID)
+	}
+	return ids
+}
+
+func itemsCompanyIDsFromFacilitySKUs(items []*model.FacilitySKU) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(items))
+	for _, it := range items {
+		ids = append(ids, it.CompanyID)
+	}
+	return ids
+}
+
+func itemsFacilityIDsFromFacilitySKUs(items []*model.FacilitySKU) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(items))
+	for _, it := range items {
+		ids = append(ids, it.FacilityID)
+	}
+	return ids
+}
+
+func itemsSKUIDsFromFacilitySKUs(items []*model.FacilitySKU) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(items))
+	for _, it := range items {
+		ids = append(ids, it.SkuId)
+	}
+	return ids
+}
+
+func itemsCompanyIDsFromTransactions(items []*model.StockTransaction) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(items))
+	for _, it := range items {
+		ids = append(ids, it.CompanyID)
+	}
+	return ids
+}
+
+func itemsCompanyIDsFromStockBalances(items []*model.StockBalance) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(items))
+	for _, it := range items {
+		ids = append(ids, it.CompanyID)
+	}
+	return ids
+}
+
+func itemsFacilityIDsFromStockBalances(items []*model.StockBalance) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(items))
+	for _, it := range items {
+		ids = append(ids, it.FacilityID)
+	}
+	return ids
+}
+
+func itemsSKUIDsFromStockBalances(items []*model.StockBalance) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(items))
+	for _, it := range items {
+		ids = append(ids, it.SkuId)
+	}
+	return ids
 }
 

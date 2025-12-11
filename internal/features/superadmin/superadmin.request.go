@@ -62,3 +62,38 @@ type DashboardRequest struct {
 	CompanyID string `query:"company_id"` // UUID (optional)
 }
 
+// Data overview requests (superadmin read-only)
+type ListFacilitiesRequest struct {
+	CompanyID string `query:"company_id"` // optional UUID
+	Search    string `query:"search"`     // search by code/name
+	Page      int    `query:"page"`
+	Limit     int    `query:"limit"`
+}
+
+type ListFacilitySKURequest struct {
+	CompanyID  string `query:"company_id"`  // optional UUID
+	FacilityID string `query:"facility_id"` // optional UUID
+	SkuID      string `query:"sku_id"`      // optional UUID
+	Search     string `query:"search"`      // search by description
+	Page       int    `query:"page"`
+	Limit      int    `query:"limit"`
+}
+
+type ListTransactionsRequest struct {
+	CompanyID  string `query:"company_id"`  // optional UUID
+	FacilityID string `query:"facility_id"` // optional UUID
+	TrxType    string `query:"trx_type"`    // optional: IN, OUT, ADJUST_IN, ADJUST_OUT
+	DateFrom   string `query:"date_from"`   // YYYY-MM-DD
+	DateTo     string `query:"date_to"`     // YYYY-MM-DD
+	Page       int    `query:"page"`
+	Limit      int    `query:"limit"`
+}
+
+type ListStockOnHandRequest struct {
+	CompanyID  string `query:"company_id"`  // optional UUID
+	FacilityID string `query:"facility_id"` // optional UUID
+	SkuID      string `query:"sku_id"`      // optional UUID
+	Page       int    `query:"page"`
+	Limit      int    `query:"limit"`
+}
+
