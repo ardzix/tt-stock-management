@@ -113,21 +113,17 @@ type OnHandStockResponse struct {
 	SKUCode           string     `json:"sku_code"`
 	SKUName           string     `json:"sku_name"`
 	Category          string     `json:"category"`
-	Warehouse         string     `json:"warehouse"` // facility_name (deprecated, use facility.name)
+	Warehouse         string     `json:"warehouse"` // facility_name (deprecated, use facility_name)
 	OnHandQty         float64    `json:"on_hand_qty"`
 	UnitOfMeasure     string     `json:"unit_of_measure"` // from SKU.Unit
 	MinStock          float64    `json:"min_stock"`        // low_stock_threshold
 	MaxStock          float64    `json:"max_stock"`        // high_stock_threshold
 	Status            string     `json:"status"`
 	LastMovement      *time.Time `json:"last_movement,omitempty"` // from last stock transaction
-	FacilityID        uuid.UUID  `json:"facility_id,omitempty"`   // for backward compatibility
-	Facility          *FacilityRef `json:"facility,omitempty"`     // facility object with id and name
-	SKUID             uuid.UUID  `json:"sku_id,omitempty"`        // for backward compatibility
-}
-
-type FacilityRef struct {
-	ID   uuid.UUID `json:"id"`
-	Name string    `json:"name"`
+	FacilityID        uuid.UUID  `json:"facility_id"`
+	FacilityName      string     `json:"facility_name"`
+	FacilitySKUID     uuid.UUID  `json:"facility_sku_id"` // Will be empty UUID if facility_sku is not assigned
+	SKUID             uuid.UUID  `json:"sku_id"`
 }
 
 type ListOnHandStockResponse struct {

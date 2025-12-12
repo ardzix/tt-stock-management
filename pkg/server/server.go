@@ -2,7 +2,6 @@ package server
 
 import (
 	"StockManagementServer/internal/config"
-	permissionSeeder "StockManagementServer/internal/features/permission"
 	roleSeeder "StockManagementServer/internal/features/role"
 	"StockManagementServer/internal/middleware"
 	"StockManagementServer/internal/routes"
@@ -102,10 +101,11 @@ func StartApp() error {
 	app.All("/swagger/*", fiberSwagger.WrapHandler)
 
 	routes.Register(app)
-	if err := permissionSeeder.SeedPermissions(app); err != nil {
-		helper.Exception(err)
-		return err
-	}
+	// Permission seeder disabled - using role-based authorization only
+	// if err := permissionSeeder.SeedPermissions(app); err != nil {
+	// 	helper.Exception(err)
+	// 	return err
+	// }
 	if err := roleSeeder.SeedDefaultRoles(); err != nil {
 		helper.Exception(err)
 		return err

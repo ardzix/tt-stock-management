@@ -176,20 +176,20 @@ func (r *stockRepository) UpdateBalance(ctx context.Context, tx *gorm.DB, balanc
 
 // Temporary struct for query result with facility fields
 type onHandStockQueryResult struct {
-	SKUCode                string     `gorm:"column:sku_code"`
-	SKUName                string     `gorm:"column:sku_name"`
-	Category               string     `gorm:"column:category"`
-	Warehouse              string     `gorm:"column:warehouse"`
-	OnHandQty              float64    `gorm:"column:on_hand_qty"`
-	UnitOfMeasure          string     `gorm:"column:unit_of_measure"`
-	MinStock               float64    `gorm:"column:min_stock"`
-	MaxStock               float64    `gorm:"column:max_stock"`
-	Status                 string     `gorm:"column:status"`
-	LastMovement           *time.Time `gorm:"column:last_movement"`
-	FacilityID             uuid.UUID  `gorm:"column:facility_id"`
-	FacilityIDForObject    uuid.UUID  `gorm:"column:facility_id_for_object"`
-	FacilityNameForObject   string     `gorm:"column:facility_name_for_object"`
-	SKUID                  uuid.UUID  `gorm:"column:sku_id"`
+	SKUCode       string     `gorm:"column:sku_code"`
+	SKUName       string     `gorm:"column:sku_name"`
+	Category      string     `gorm:"column:category"`
+	Warehouse     string     `gorm:"column:warehouse"`
+	OnHandQty     float64    `gorm:"column:on_hand_qty"`
+	UnitOfMeasure string     `gorm:"column:unit_of_measure"`
+	MinStock      float64    `gorm:"column:min_stock"`
+	MaxStock      float64    `gorm:"column:max_stock"`
+	Status        string     `gorm:"column:status"`
+	LastMovement  *time.Time `gorm:"column:last_movement"`
+	FacilityID    uuid.UUID  `gorm:"column:facility_id"`
+	FacilityName  string     `gorm:"column:facility_name"`
+	FacilitySKUID uuid.UUID  `gorm:"column:facility_sku_id"`
+	SKUID         uuid.UUID  `gorm:"column:sku_id"`
 }
 
 func (r *stockRepository) ListOnHandStock(ctx context.Context, companyID uuid.UUID, req *OnHandStockRequest) ([]OnHandStockResponse, int64, error) {
@@ -222,13 +222,13 @@ func (r *stockRepository) ListOnHandStock(ctx context.Context, companyID uuid.UU
 					AND stl.sku_id = stock_balances.sku_id
 			) as last_movement,
 			stock_balances.facility_id,
-			facilities.id as facility_id_for_object,
-			facilities.name as facility_name_for_object,
+			facilities.name as facility_name,
+			COALESCE(facility_skus.id, '00000000-0000-0000-0000-000000000000'::uuid) as facility_sku_id,
 			stock_balances.sku_id
 		`).
 		Joins("JOIN facilities ON facilities.id = stock_balances.facility_id").
 		Joins("JOIN skus ON skus.id = stock_balances.sku_id").
-		Joins("LEFT JOIN facility_skus ON facility_skus.facility_id = stock_balances.facility_id AND facility_skus.sku_id = stock_balances.sku_id").
+		Joins("LEFT JOIN facility_skus ON facility_skus.facility_id = stock_balances.facility_id AND facility_skus.sku_id = stock_balances.sku_id AND facility_skus.deleted_at IS NULL").
 		Where("stock_balances.company_id = ?", companyID)
 
 	if req.FacilityID != "" {
@@ -281,18 +281,12 @@ func (r *stockRepository) ListOnHandStock(ctx context.Context, companyID uuid.UU
 			UnitOfMeasure: qr.UnitOfMeasure,
 			MinStock:      qr.MinStock,
 			MaxStock:      qr.MaxStock,
-			Status:         qr.Status,
-			LastMovement:   qr.LastMovement,
-			FacilityID:     qr.FacilityID,
-			SKUID:          qr.SKUID,
-		}
-
-		// Populate facility object
-		if qr.FacilityIDForObject != (uuid.UUID{}) {
-			result.Facility = &FacilityRef{
-				ID:   qr.FacilityIDForObject,
-				Name: qr.FacilityNameForObject,
-			}
+			Status:        qr.Status,
+			LastMovement:  qr.LastMovement,
+			FacilityID:    qr.FacilityID,
+			FacilityName:  qr.FacilityName,
+			FacilitySKUID: qr.FacilitySKUID,
+			SKUID:         qr.SKUID,
 		}
 
 		results = append(results, result)
