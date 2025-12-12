@@ -7,13 +7,13 @@ import (
 
 type StockLineRequest struct {
 	FacilitySKUID string  `json:"facility_sku_id" validate:"required,uuid"`
-	Qty           float64 `json:"qty" validate:"required,gt=0"`
-	UOM           string  `json:"uom" validate:"required,max=50"`
+	Qty           float64 `json:"qty" validate:"required,gt=0"` // For IN/OUT: transaction qty. For ADJUST: physical stock count
+	UOM           string  `json:"uom" validate:"omitempty,max=50"` // Optional: will use SKU.Unit if not provided
 	Note          string  `json:"note"`
 }
 
 type CreateStockTransactionRequest struct {
-	TrxType       string             `json:"trx_type" validate:"required,oneof=IN OUT ADJUST_IN ADJUST_OUT"`
+	TrxType       string             `json:"trx_type" validate:"required,oneof=IN OUT ADJUST ADJUST_IN ADJUST_OUT"`
 	TrxDate       JSONDate           `json:"trx_date" validate:"required"`
 	ReferenceNo   string             `json:"reference_no"`
 	ReferenceType string             `json:"reference_type"`
@@ -81,3 +81,4 @@ type OnHandStockRequest struct {
 	Page       int    `query:"page"`
 	Limit      int    `query:"limit"`
 }
+

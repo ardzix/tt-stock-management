@@ -624,6 +624,7 @@ definitions:
         enum:
         - IN
         - OUT
+        - ADJUST
         - ADJUST_IN
         - ADJUST_OUT
         type: string
@@ -719,14 +720,15 @@ definitions:
       note:
         type: string
       qty:
+        description: 'For IN/OUT: transaction qty. For ADJUST: physical stock count'
         type: number
       uom:
+        description: 'Optional: will use SKU.Unit if not provided'
         maxLength: 50
         type: string
     required:
     - facility_sku_id
     - qty
-    - uom
     type: object
   stock.StockLineResponse:
     properties:

@@ -5618,6 +5618,7 @@ const docTemplate = `{
                     "enum": [
                         "IN",
                         "OUT",
+                        "ADJUST",
                         "ADJUST_IN",
                         "ADJUST_OUT"
                     ]
@@ -5745,8 +5746,7 @@ const docTemplate = `{
             "type": "object",
             "required": [
                 "facility_sku_id",
-                "qty",
-                "uom"
+                "qty"
             ],
             "properties": {
                 "facility_sku_id": {
@@ -5756,9 +5756,11 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "qty": {
+                    "description": "For IN/OUT: transaction qty. For ADJUST: physical stock count",
                     "type": "number"
                 },
                 "uom": {
+                    "description": "Optional: will use SKU.Unit if not provided",
                     "type": "string",
                     "maxLength": 50
                 }

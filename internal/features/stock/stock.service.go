@@ -1,6 +1,7 @@
 package stock
 
 import (
+	"StockManagementServer/internal/config"
 	"StockManagementServer/internal/model"
 	facility_sku "StockManagementServer/internal/features/facility_sku"
 	"StockManagementServer/internal/features/vehicle"
@@ -25,6 +26,285 @@ func NewStockService(repo StockRepository, facilitySKURepo facility_sku.Facility
 		facilitySKURepo: facilitySKURepo,
 		vehicleRepo:     vehicleRepo,
 	}
+}
+
+func (s *stockService) handleAdjustTransaction(ctx context.Context, companyID, userID uuid.UUID, req *CreateStockTransactionRequest, idempotencyKey string, trxDate time.Time, vehicleID *uuid.UUID, vehicleText string) (*StockTransactionResponse, error) {
+
+	// Begin transaction
+	tx := s.repo.BeginTx(ctx)
+	defer func() {
+		if r := recover(); r != nil {
+			tx.Rollback()
+		}
+	}()
+
+	// Process each line to calculate adjustment
+	adjustmentLines := make([]struct {
+		facilityID uuid.UUID
+		skuID      uuid.UUID
+		trxType    string
+		qty        float64
+		uom        string
+		note       string
+	}, 0)
+
+	for _, lineReq := range req.Lines {
+		// Parse facility_sku_id
+		facilitySKUID, err := uuid.Parse(lineReq.FacilitySKUID)
+		if err != nil {
+			tx.Rollback()
+			return nil, fmt.Errorf("invalid facility SKU ID: %s", lineReq.FacilitySKUID)
+		}
+
+		// Get facility_sku to retrieve facility_id and sku_id
+		facilitySKU, err := s.facilitySKURepo.FindByID(ctx, facilitySKUID, companyID)
+		if err != nil {
+			tx.Rollback()
+			return nil, fmt.Errorf("failed to find facility SKU: %w", err)
+		}
+		if facilitySKU == nil {
+			tx.Rollback()
+			return nil, fmt.Errorf("facility SKU not found: %s", lineReq.FacilitySKUID)
+		}
+
+		// Verify facility_sku belongs to the active company
+		if facilitySKU.CompanyID != companyID {
+			tx.Rollback()
+			return nil, fmt.Errorf("facility SKU does not belong to your active company")
+		}
+
+		// Extract facility_id and sku_id from facility_sku
+		facilityID := facilitySKU.FacilityID
+		skuID := facilitySKU.SkuId
+
+		// Get current on-hand stock
+		balance, err := s.repo.GetOrCreateBalance(ctx, tx, companyID, facilityID, skuID)
+		if err != nil {
+			tx.Rollback()
+			return nil, fmt.Errorf("failed to get balance: %w", err)
+		}
+
+		// Calculate difference
+		// For ADJUST, qty is interpreted as physical stock count
+		systemQty := balance.OnHandQty
+		physicalQty := lineReq.Qty
+		diff := physicalQty - systemQty
+
+		// Skip if no difference
+		if diff == 0 {
+			continue
+		}
+
+		// Determine transaction type and quantity
+		var trxType string
+		var qty float64
+		if diff > 0 {
+			trxType = model.TrxTypeAdjustIn
+			qty = diff
+		} else {
+			trxType = model.TrxTypeAdjustOut
+			qty = -diff // Make it positive
+		}
+
+		// Get UOM from request, or fallback to SKU.Unit if not provided
+		uom := lineReq.UOM
+		if uom == "" {
+			// Load SKU if not already loaded
+			if facilitySKU.SKU == nil {
+				var sku model.SKU
+				db := config.GetDBConnection()
+				if err := db.WithContext(ctx).Where("id = ?", skuID).First(&sku).Error; err != nil {
+					tx.Rollback()
+					return nil, fmt.Errorf("failed to load SKU for UOM: %w", err)
+				}
+				facilitySKU.SKU = &sku
+			}
+			if facilitySKU.SKU != nil && facilitySKU.SKU.Unit != "" {
+				uom = facilitySKU.SKU.Unit
+			} else {
+				tx.Rollback()
+				return nil, fmt.Errorf("SKU does not have a unit defined")
+			}
+		}
+
+		adjustmentLines = append(adjustmentLines, struct {
+			facilityID uuid.UUID
+			skuID      uuid.UUID
+			trxType    string
+			qty        float64
+			uom        string
+			note       string
+		}{
+			facilityID: facilityID,
+			skuID:      skuID,
+			trxType:    trxType,
+			qty:        qty,
+			uom:        uom,
+			note:       fmt.Sprintf("System: %.2f, Physical: %.2f. %s", systemQty, physicalQty, lineReq.Note),
+		})
+	}
+
+	// If no adjustments needed, return success with empty transaction
+	if len(adjustmentLines) == 0 {
+		tx.Commit()
+		return &StockTransactionResponse{
+			ID:      uuid.New(),
+			TrxNo:   fmt.Sprintf("ADJ-%s-%d", time.Now().Format("20060102"), time.Now().Unix()%100000),
+			TrxType: "ADJUST",
+			Note:    "No adjustments needed - all physical counts match system",
+		}, nil
+	}
+
+	// Separate lines by type
+	var adjustInLines []struct {
+		facilityID uuid.UUID
+		skuID      uuid.UUID
+		trxType    string
+		qty        float64
+		uom        string
+		note       string
+	}
+	var adjustOutLines []struct {
+		facilityID uuid.UUID
+		skuID      uuid.UUID
+		trxType    string
+		qty        float64
+		uom        string
+		note       string
+	}
+
+	for _, adjLine := range adjustmentLines {
+		if adjLine.trxType == model.TrxTypeAdjustIn {
+			adjustInLines = append(adjustInLines, adjLine)
+		} else {
+			adjustOutLines = append(adjustOutLines, adjLine)
+		}
+	}
+
+	// Process ADJUST_IN lines
+	linesIn := make([]model.StockTransactionLine, 0)
+	for _, adjLine := range adjustInLines {
+		line := model.StockTransactionLine{
+			FacilityID: adjLine.facilityID,
+			SkuId:      adjLine.skuID,
+			Qty:        adjLine.qty,
+			UOM:        adjLine.uom,
+			Note:       adjLine.note,
+		}
+		linesIn = append(linesIn, line)
+
+		// Update balance
+		balance, err := s.repo.GetOrCreateBalance(ctx, tx, companyID, adjLine.facilityID, adjLine.skuID)
+		if err != nil {
+			tx.Rollback()
+			return nil, fmt.Errorf("failed to get balance: %w", err)
+		}
+		balance.OnHandQty += adjLine.qty
+		if err := s.repo.UpdateBalance(ctx, tx, balance); err != nil {
+			tx.Rollback()
+			return nil, fmt.Errorf("failed to update balance: %w", err)
+		}
+	}
+
+	// Process ADJUST_OUT lines
+	linesOut := make([]model.StockTransactionLine, 0)
+	for _, adjLine := range adjustOutLines {
+		line := model.StockTransactionLine{
+			FacilityID: adjLine.facilityID,
+			SkuId:      adjLine.skuID,
+			Qty:        adjLine.qty,
+			UOM:        adjLine.uom,
+			Note:       adjLine.note,
+		}
+		linesOut = append(linesOut, line)
+
+		// Update balance
+		balance, err := s.repo.GetOrCreateBalance(ctx, tx, companyID, adjLine.facilityID, adjLine.skuID)
+		if err != nil {
+			tx.Rollback()
+			return nil, fmt.Errorf("failed to get balance: %w", err)
+		}
+		// Check if sufficient stock for outbound
+		if balance.OnHandQty < adjLine.qty {
+			tx.Rollback()
+			return nil, fmt.Errorf("insufficient stock for adjustment: available %.2f, requested %.2f",
+				balance.OnHandQty, adjLine.qty)
+		}
+		balance.OnHandQty -= adjLine.qty
+		if err := s.repo.UpdateBalance(ctx, tx, balance); err != nil {
+			tx.Rollback()
+			return nil, fmt.Errorf("failed to update balance: %w", err)
+		}
+	}
+
+	// Create and save transactions
+	var mainTransaction *model.StockTransaction
+
+	// Create ADJUST_IN transaction if needed
+	if len(linesIn) > 0 {
+		trxNoIn := fmt.Sprintf("%s-%s-%d", model.TrxTypeAdjustIn, time.Now().Format("20060102"), time.Now().Unix()%100000)
+		stIn := &model.StockTransaction{
+			CompanyID:      companyID,
+			TrxNo:          trxNoIn,
+			TrxType:        model.TrxTypeAdjustIn,
+			TrxDate:        trxDate,
+			ReferenceNo:    req.ReferenceNo,
+			ReferenceType:  req.ReferenceType,
+			Purpose:        req.Purpose,
+			Endpoint:       req.Endpoint,
+			VehicleID:      vehicleID,
+			VehicleText:    vehicleText,
+			Note:           req.Note,
+			IdempotencyKey: idempotencyKey,
+			CreatedBy:      userID,
+		}
+		if err := s.repo.CreateTransaction(ctx, tx, stIn, linesIn); err != nil {
+			tx.Rollback()
+			return nil, fmt.Errorf("failed to create ADJUST_IN transaction: %w", err)
+		}
+		mainTransaction = stIn
+	}
+
+	// Create ADJUST_OUT transaction if needed
+	if len(linesOut) > 0 {
+		trxNoOut := fmt.Sprintf("%s-%s-%d", model.TrxTypeAdjustOut, time.Now().Format("20060102"), time.Now().Unix()%100000+1)
+		stOut := &model.StockTransaction{
+			CompanyID:      companyID,
+			TrxNo:          trxNoOut,
+			TrxType:        model.TrxTypeAdjustOut,
+			TrxDate:        trxDate,
+			ReferenceNo:    req.ReferenceNo,
+			ReferenceType:  req.ReferenceType,
+			Purpose:        req.Purpose,
+			Endpoint:       req.Endpoint,
+			VehicleID:      vehicleID,
+			VehicleText:    vehicleText,
+			Note:           req.Note,
+			IdempotencyKey: idempotencyKey,
+			CreatedBy:      userID,
+		}
+		if err := s.repo.CreateTransaction(ctx, tx, stOut, linesOut); err != nil {
+			tx.Rollback()
+			return nil, fmt.Errorf("failed to create ADJUST_OUT transaction: %w", err)
+		}
+		// Use ADJUST_OUT as main if no ADJUST_IN
+		if mainTransaction == nil {
+			mainTransaction = stOut
+		}
+	}
+
+	// Commit transaction
+	if err := tx.Commit().Error; err != nil {
+		return nil, fmt.Errorf("failed to commit transaction: %w", err)
+	}
+
+	// Reload main transaction with relations
+	reloaded, err := s.repo.FindTransactionByID(ctx, mainTransaction.ID, companyID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to reload transaction: %w", err)
+	}
+
+	return ToStockTransactionResponse(reloaded), nil
 }
 
 func (s *stockService) CreateTransaction(ctx context.Context, companyID, userID uuid.UUID, req *CreateStockTransactionRequest, idempotencyKey string) (*StockTransactionResponse, error) {
@@ -74,7 +354,12 @@ func (s *stockService) CreateTransaction(ctx context.Context, companyID, userID 
 		}
 	}
 
-	// Validate transaction type
+	// Handle ADJUST type - calculate difference from physical_qty
+	if req.TrxType == "ADJUST" {
+		return s.handleAdjustTransaction(ctx, companyID, userID, req, idempotencyKey, trxDate, vehicleID, vehicleText)
+	}
+
+	// Validate transaction type for IN/OUT/ADJUST_IN/ADJUST_OUT
 	isInbound := false
 	switch req.TrxType {
 	case model.TrxTypeIn, model.TrxTypeAdjustIn:
@@ -141,11 +426,38 @@ func (s *stockService) CreateTransaction(ctx context.Context, companyID, userID 
 		facilityID := facilitySKU.FacilityID
 		skuID := facilitySKU.SkuId
 
+		// Validate qty is provided for IN/OUT/ADJUST_IN/ADJUST_OUT
+		if lineReq.Qty <= 0 {
+			tx.Rollback()
+			return nil, fmt.Errorf("qty is required and must be greater than 0 for transaction type %s", req.TrxType)
+		}
+
+		// Get UOM from request, or fallback to SKU.Unit if not provided
+		uom := lineReq.UOM
+		if uom == "" {
+			// Load SKU if not already loaded
+			if facilitySKU.SKU == nil {
+				var sku model.SKU
+				db := config.GetDBConnection()
+				if err := db.WithContext(ctx).Where("id = ?", skuID).First(&sku).Error; err != nil {
+					tx.Rollback()
+					return nil, fmt.Errorf("failed to load SKU for UOM: %w", err)
+				}
+				facilitySKU.SKU = &sku
+			}
+			if facilitySKU.SKU != nil && facilitySKU.SKU.Unit != "" {
+				uom = facilitySKU.SKU.Unit
+			} else {
+				tx.Rollback()
+				return nil, fmt.Errorf("UOM is required and SKU does not have a unit defined")
+			}
+		}
+
 		line := model.StockTransactionLine{
 			FacilityID: facilityID,
 			SkuId:      skuID,
 			Qty:        lineReq.Qty,
-			UOM:        lineReq.UOM,
+			UOM:        uom,
 			Note:       lineReq.Note,
 		}
 		lines = append(lines, line)

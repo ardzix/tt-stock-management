@@ -51,6 +51,22 @@ func (h *StockHandler) CreateTransaction(c *fiber.Ctx) error {
 		return helper.SendBadRequest(c, fmt.Sprintf("Invalid request body: %s", err.Error()))
 	}
 
+	// Validate TrxType before struct validation for clearer error message
+	if req.TrxType != "" {
+		validTypes := map[string]bool{
+			"IN":         true,
+			"OUT":        true,
+			"ADJUST":     true,
+			"ADJUST_IN":  true,
+			"ADJUST_OUT": true,
+		}
+		if !validTypes[req.TrxType] {
+			return helper.SendBadRequest(c, fmt.Sprintf("trx_type must be one of: IN, OUT, ADJUST, ADJUST_IN, ADJUST_OUT (got: %s)", req.TrxType))
+		}
+
+		// qty is always required (for IN/OUT it's transaction qty, for ADJUST it's physical count)
+	}
+
 	if err := h.validate.Struct(&req); err != nil {
 		return helper.SendBadRequest(c, helper.FormatValidationError(err))
 	}

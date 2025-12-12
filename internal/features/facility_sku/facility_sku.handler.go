@@ -55,6 +55,10 @@ func (h *FacilitySKUHandler) AssignSKU(c *fiber.Ctx) error {
 
 	result, err := h.service.AssignSKU(c.Context(), facilityID, companyID, &req)
 	if err != nil {
+		// Check if it's a validation error
+		if err.Error() == "high_stock_threshold must be greater than or equal to low_stock_threshold" {
+			return helper.SendBadRequest(c, err.Error())
+		}
 		return helper.SendInternalServerError(c, err.Error())
 	}
 
@@ -134,6 +138,10 @@ func (h *FacilitySKUHandler) UpdateThreshold(c *fiber.Ctx) error {
 	if err != nil {
 		if err.Error() == "SKU assignment not found" {
 			return helper.SendNotFound(c, "SKU assignment not found")
+		}
+		// Check if it's a validation error
+		if err.Error() == "high_stock_threshold must be greater than or equal to low_stock_threshold" {
+			return helper.SendBadRequest(c, err.Error())
 		}
 		return helper.SendInternalServerError(c, err.Error())
 	}

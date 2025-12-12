@@ -38,6 +38,11 @@ func (s *facilitySKUService) AssignSKU(ctx context.Context, facilityID, companyI
 	// Use facility's company_id (should be same as session company_id after check above)
 	actualCompanyID := facilityCompanyID
 
+	// Validate: high_stock_threshold must be >= low_stock_threshold
+	if req.HighStockThreshold < req.LowStockThreshold {
+		return nil, errors.New("high_stock_threshold must be greater than or equal to low_stock_threshold")
+	}
+
 	// Check if already assigned - use facilityCompanyID to find existing data
 	fmt.Printf("DEBUG AssignSKU: Calling FindByFacilityAndSKU with FacilityID=%s, SkuID=%s, FacilityCompanyID=%s\n", facilityID, skuID, facilityCompanyID)
 	existing, err := s.repo.FindByFacilityAndSKU(ctx, facilityID, skuID, facilityCompanyID)
@@ -108,6 +113,11 @@ func (s *facilitySKUService) ListByFacility(ctx context.Context, facilityID, com
 }
 
 func (s *facilitySKUService) UpdateThreshold(ctx context.Context, facilityID, skuID, companyID uuid.UUID, req *UpdateThresholdRequest) (*FacilitySKUResponse, error) {
+	// Validate: high_stock_threshold must be >= low_stock_threshold
+	if req.HighStockThreshold < req.LowStockThreshold {
+		return nil, errors.New("high_stock_threshold must be greater than or equal to low_stock_threshold")
+	}
+
 	fs, err := s.repo.FindByFacilityAndSKU(ctx, facilityID, skuID, companyID)
 	if err != nil {
 		return nil, err
