@@ -23,7 +23,7 @@ func (r *facilityRepository) Create(ctx context.Context, facility *model.Facilit
 
 func (r *facilityRepository) FindByID(ctx context.Context, id uuid.UUID, companyID uuid.UUID) (*model.Facility, error) {
 	var facility model.Facility
-	err := r.db.WithContext(ctx).Where("id = ? AND company_id = ?", id, companyID).First(&facility).Error
+	err := r.db.WithContext(ctx).Where("id = ? AND company_id = ? AND deleted_at IS NULL", id, companyID).First(&facility).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -35,7 +35,7 @@ func (r *facilityRepository) FindByID(ctx context.Context, id uuid.UUID, company
 
 func (r *facilityRepository) FindByCode(ctx context.Context, code string, companyID uuid.UUID) (*model.Facility, error) {
 	var facility model.Facility
-	err := r.db.WithContext(ctx).Where("code = ? AND company_id = ?", code, companyID).First(&facility).Error
+	err := r.db.WithContext(ctx).Where("code = ? AND company_id = ? AND deleted_at IS NULL", code, companyID).First(&facility).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -49,7 +49,8 @@ func (r *facilityRepository) List(ctx context.Context, companyID uuid.UUID, req 
 	var facilities []model.Facility
 	var total int64
 
-	query := r.db.WithContext(ctx).Model(&model.Facility{}).Where("company_id = ?", companyID)
+	query := r.db.WithContext(ctx).Model(&model.Facility{}).
+		Where("company_id = ? AND deleted_at IS NULL", companyID)
 
 	if req.Search != "" {
 		query = query.Where("code ILIKE ? OR name ILIKE ?", "%"+req.Search+"%", "%"+req.Search+"%")

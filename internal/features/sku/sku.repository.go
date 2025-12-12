@@ -50,7 +50,8 @@ func (r *skuRepository) List(ctx context.Context, req *ListSKURequest) ([]model.
 	var skus []model.SKU
 	var total int64
 
-	query := r.db.WithContext(ctx).Model(&model.SKU{})
+	query := r.db.WithContext(ctx).Model(&model.SKU{}).
+		Where("deleted_at IS NULL")
 
 	// Apply filters
 	if req.Search != "" {

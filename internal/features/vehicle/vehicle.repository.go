@@ -25,7 +25,7 @@ func (r *vehicleRepository) FindByID(ctx context.Context, id, companyID uuid.UUI
 	var vehicle model.Vehicle
 	err := r.db.WithContext(ctx).
 		Preload("Facility").
-		Where("id = ? AND company_id = ?", id, companyID).
+		Where("id = ? AND company_id = ? AND deleted_at IS NULL", id, companyID).
 		First(&vehicle).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
@@ -39,7 +39,7 @@ func (r *vehicleRepository) FindByID(ctx context.Context, id, companyID uuid.UUI
 func (r *vehicleRepository) FindByVehicleID(ctx context.Context, vehicleID string, companyID uuid.UUID) (*model.Vehicle, error) {
 	var vehicle model.Vehicle
 	err := r.db.WithContext(ctx).
-		Where("vehicle_id = ? AND company_id = ?", vehicleID, companyID).
+		Where("vehicle_id = ? AND company_id = ? AND deleted_at IS NULL", vehicleID, companyID).
 		First(&vehicle).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
@@ -53,7 +53,7 @@ func (r *vehicleRepository) FindByVehicleID(ctx context.Context, vehicleID strin
 func (r *vehicleRepository) FindByLicensePlate(ctx context.Context, licensePlate string, companyID uuid.UUID) (*model.Vehicle, error) {
 	var vehicle model.Vehicle
 	err := r.db.WithContext(ctx).
-		Where("license_plate = ? AND company_id = ?", licensePlate, companyID).
+		Where("license_plate = ? AND company_id = ? AND deleted_at IS NULL", licensePlate, companyID).
 		First(&vehicle).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
@@ -68,7 +68,7 @@ func (r *vehicleRepository) FindByFacility(ctx context.Context, facilityID, comp
 	var vehicles []*model.Vehicle
 	err := r.db.WithContext(ctx).
 		Preload("Facility").
-		Where("facility_id = ? AND company_id = ?", facilityID, companyID).
+		Where("facility_id = ? AND company_id = ? AND deleted_at IS NULL", facilityID, companyID).
 		Order("created_at DESC").
 		Find(&vehicles).Error
 	return vehicles, err
@@ -78,7 +78,8 @@ func (r *vehicleRepository) List(ctx context.Context, req *ListVehicleRequest, c
 	var vehicles []*model.Vehicle
 	var total int64
 
-	query := r.db.WithContext(ctx).Model(&model.Vehicle{}).Where("company_id = ?", companyID)
+	query := r.db.WithContext(ctx).Model(&model.Vehicle{}).
+		Where("company_id = ? AND deleted_at IS NULL", companyID)
 
 	// Apply filters
 	if req.FacilityID != "" {

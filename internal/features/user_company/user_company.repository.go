@@ -28,7 +28,7 @@ func (r *UserCompanyRepository) Create(ctx context.Context, userCompany *model.U
 func (r *UserCompanyRepository) FindByUserAndCompany(ctx context.Context, userID, companyID uuid.UUID) (*model.UserCompany, error) {
 	var uc model.UserCompany
 	err := r.db.WithContext(ctx).
-		Where("user_id = ? AND company_id = ?", userID, companyID).
+		Where("user_id = ? AND company_id = ? AND deleted_at IS NULL", userID, companyID).
 		First(&uc).Error
 	if err != nil {
 		return nil, err
@@ -90,7 +90,7 @@ func (r *UserCompanyRepository) HasAccess(ctx context.Context, userID, companyID
 	var count int64
 	err := r.db.WithContext(ctx).
 		Model(&model.UserCompany{}).
-		Where("user_id = ? AND company_id = ?", userID, companyID).
+		Where("user_id = ? AND company_id = ? AND deleted_at IS NULL", userID, companyID).
 		Count(&count).Error
 	return count > 0, err
 }

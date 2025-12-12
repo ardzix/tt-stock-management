@@ -20,9 +20,11 @@ func (r *dashboardRepository) GetOverview(ctx context.Context, companyID uuid.UU
 	var overview DashboardOverviewResponse
 	today := time.Now().Format("2006-01-02")
 
-	// Total SKUs
-	r.db.WithContext(ctx).Table("skus").
-		Where("deleted_at IS NULL").
+	// Total SKUs (count distinct SKUs used by this company through facility_skus or stock_balances)
+	r.db.WithContext(ctx).Table("skus s").
+		Joins("INNER JOIN facility_skus fs ON fs.sku_id = s.id AND fs.company_id = ? AND fs.deleted_at IS NULL", companyID).
+		Where("s.deleted_at IS NULL").
+		Distinct("s.id").
 		Count(&overview.TotalSKUs)
 
 	// Total On-Hand Quantity
@@ -100,11 +102,12 @@ func (r *dashboardRepository) GetOverviewByFacility(ctx context.Context, company
 	var overview DashboardOverviewResponse
 	today := time.Now().Format("2006-01-02")
 
-	// Total SKUs for this facility (distinct SKUs that have stock balance in this facility)
-	r.db.WithContext(ctx).Table("stock_balances").
-		Where("company_id = ? AND facility_id = ?", companyID, facilityID).
-		Select("COUNT(DISTINCT sku_id)").
-		Scan(&overview.TotalSKUs)
+	// Total SKUs for this facility (distinct SKUs that have facility_sku assignment in this facility)
+	r.db.WithContext(ctx).Table("skus s").
+		Joins("INNER JOIN facility_skus fs ON fs.sku_id = s.id AND fs.company_id = ? AND fs.facility_id = ? AND fs.deleted_at IS NULL", companyID, facilityID).
+		Where("s.deleted_at IS NULL").
+		Distinct("s.id").
+		Count(&overview.TotalSKUs)
 
 	// Total On-Hand Quantity for this facility
 	var totalQty struct {

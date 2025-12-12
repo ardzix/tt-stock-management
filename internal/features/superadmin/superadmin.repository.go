@@ -23,7 +23,8 @@ func (r *superadminRepository) ListAllUsers(ctx context.Context, req *ListUsersR
 	var users []*model.User
 	var total int64
 
-	query := r.db.WithContext(ctx).Model(&model.User{})
+	query := r.db.WithContext(ctx).Model(&model.User{}).
+		Where("deleted_at IS NULL")
 
 	if req.Search != "" {
 		searchPattern := "%" + req.Search + "%"
@@ -57,7 +58,7 @@ func (r *superadminRepository) GetUserByID(ctx context.Context, id uuid.UUID) (*
 	err := r.db.WithContext(ctx).
 		Preload("UserCompanies.Company").
 		Preload("UserCompanies.Role").
-		Where("id = ?", id).
+		Where("id = ? AND deleted_at IS NULL", id).
 		First(&user).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
@@ -108,7 +109,8 @@ func (r *superadminRepository) ListAllCompanies(ctx context.Context, req *ListCo
 	var companies []*model.Company
 	var total int64
 
-	query := r.db.WithContext(ctx).Model(&model.Company{})
+	query := r.db.WithContext(ctx).Model(&model.Company{}).
+		Where("deleted_at IS NULL")
 
 	if req.Search != "" {
 		searchPattern := "%" + req.Search + "%"
@@ -140,7 +142,7 @@ func (r *superadminRepository) ListAllCompanies(ctx context.Context, req *ListCo
 
 func (r *superadminRepository) GetCompanyByID(ctx context.Context, id uuid.UUID) (*model.Company, error) {
 	var company model.Company
-	err := r.db.WithContext(ctx).Where("id = ?", id).First(&company).Error
+	err := r.db.WithContext(ctx).Where("id = ? AND deleted_at IS NULL", id).First(&company).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
 			return nil, nil
@@ -154,8 +156,8 @@ func (r *superadminRepository) GetUsersByCompanyID(ctx context.Context, companyI
 	var users []*model.User
 	err := r.db.WithContext(ctx).
 		Joins("INNER JOIN user_companies ON user_companies.user_id = users.id").
-		Where("user_companies.company_id = ? AND user_companies.deleted_at IS NULL", companyID).
-		Preload("UserCompanies", "company_id = ?", companyID).
+		Where("user_companies.company_id = ? AND user_companies.deleted_at IS NULL AND users.deleted_at IS NULL", companyID).
+		Preload("UserCompanies", "company_id = ? AND deleted_at IS NULL", companyID).
 		Preload("UserCompanies.Role").
 		Find(&users).Error
 	return users, err
@@ -306,7 +308,8 @@ func (r *superadminRepository) ListFacilities(ctx context.Context, filter *ListF
 	var facilities []*model.Facility
 	var total int64
 
-	query := r.db.WithContext(ctx).Model(&model.Facility{})
+	query := r.db.WithContext(ctx).Model(&model.Facility{}).
+		Where("deleted_at IS NULL")
 
 	if filter.CompanyID != nil {
 		query = query.Where("company_id = ?", *filter.CompanyID)
@@ -345,7 +348,7 @@ func (r *superadminRepository) ListFacilities(ctx context.Context, filter *ListF
 
 func (r *superadminRepository) GetFacilityByID(ctx context.Context, id uuid.UUID) (*model.Facility, error) {
 	var facility model.Facility
-	err := r.db.WithContext(ctx).Where("id = ?", id).First(&facility).Error
+	err := r.db.WithContext(ctx).Where("id = ? AND deleted_at IS NULL", id).First(&facility).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -359,7 +362,8 @@ func (r *superadminRepository) ListFacilitySKUs(ctx context.Context, filter *Lis
 	var items []*model.FacilitySKU
 	var total int64
 
-	query := r.db.WithContext(ctx).Model(&model.FacilitySKU{})
+	query := r.db.WithContext(ctx).Model(&model.FacilitySKU{}).
+		Where("deleted_at IS NULL")
 
 	if filter.CompanyID != nil {
 		query = query.Where("company_id = ?", *filter.CompanyID)
@@ -403,7 +407,8 @@ func (r *superadminRepository) ListTransactions(ctx context.Context, filter *Lis
 	var items []*model.StockTransaction
 	var total int64
 
-	query := r.db.WithContext(ctx).Model(&model.StockTransaction{})
+	query := r.db.WithContext(ctx).Model(&model.StockTransaction{}).
+		Where("deleted_at IS NULL")
 
 	if filter.CompanyID != nil {
 		query = query.Where("company_id = ?", *filter.CompanyID)

@@ -84,7 +84,8 @@ func (r *stockRepository) ListTransactions(ctx context.Context, companyID uuid.U
 	var transactions []model.StockTransaction
 	var total int64
 
-	query := r.db.WithContext(ctx).Model(&model.StockTransaction{}).Where("company_id = ?", companyID)
+	query := r.db.WithContext(ctx).Model(&model.StockTransaction{}).
+		Where("company_id = ? AND deleted_at IS NULL", companyID)
 
 	if req.TrxType != "" {
 		query = query.Where("trx_type = ?", req.TrxType)
