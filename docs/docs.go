@@ -1713,55 +1713,6 @@ const docTemplate = `{
                         }
                     }
                 }
-            },
-            "post": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Create a new role",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Role"
-                ],
-                "summary": "Create a new role",
-                "parameters": [
-                    {
-                        "description": "Role data",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/role.RoleRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/helper.Response"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/helper.Response"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/helper.Response"
-                        }
-                    }
-                }
             }
         },
         "/api/v1/roles/{id}": {
@@ -1774,118 +1725,6 @@ const docTemplate = `{
                     "Role"
                 ],
                 "summary": "Get role by ID (Reference only)",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Role ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/helper.Response"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/helper.Response"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/helper.Response"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/helper.Response"
-                        }
-                    }
-                }
-            },
-            "put": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Update an existing role",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Role"
-                ],
-                "summary": "Update a role",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Role ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "Updated role data",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/role.RoleRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/helper.Response"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/helper.Response"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "$ref": "#/definitions/helper.Response"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/helper.Response"
-                        }
-                    }
-                }
-            },
-            "delete": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Delete a role by ID",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Role"
-                ],
-                "summary": "Delete a role",
                 "parameters": [
                     {
                         "type": "string",
@@ -2267,7 +2106,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "Filter by status (available/low/out_of_stock)",
+                        "description": "Filter by status (available/low/out_of_stock/overstock)",
                         "name": "status",
                         "in": "query"
                     },
@@ -3032,6 +2871,65 @@ const docTemplate = `{
                                     }
                                 }
                             ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/superadmin/facilities/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Get details of a specific facility",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Superadmin"
+                ],
+                "summary": "Get facility by ID (Superadmin only)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Facility ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/superadmin.FacilityDetailResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
                         }
                     }
                 }
@@ -5559,14 +5457,6 @@ const docTemplate = `{
                 }
             }
         },
-        "role.RoleRequest": {
-            "type": "object",
-            "properties": {
-                "name": {
-                    "type": "string"
-                }
-            }
-        },
         "sku.CreateSKURequest": {
             "type": "object",
             "required": [
@@ -5805,7 +5695,13 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "facility_id": {
-                    "description": "for backward compatibility",
+                    "type": "string"
+                },
+                "facility_name": {
+                    "type": "string"
+                },
+                "facility_sku_id": {
+                    "description": "Will be empty UUID if facility_sku is not assigned",
                     "type": "string"
                 },
                 "last_movement": {
@@ -5827,7 +5723,6 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "sku_id": {
-                    "description": "for backward compatibility",
                     "type": "string"
                 },
                 "sku_name": {
@@ -5841,7 +5736,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "warehouse": {
-                    "description": "facility_name",
+                    "description": "facility_name (deprecated, use facility_name)",
                     "type": "string"
                 }
             }
@@ -6150,6 +6045,10 @@ const docTemplate = `{
                 "password"
             ],
             "properties": {
+                "company_id": {
+                    "description": "Required if IsSuperadmin=false, must be empty if IsSuperadmin=true",
+                    "type": "string"
+                },
                 "email": {
                     "type": "string"
                 },
@@ -6209,6 +6108,44 @@ const docTemplate = `{
                 }
             }
         },
+        "superadmin.FacilityDetailResponse": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "capacity": {
+                    "type": "number"
+                },
+                "city": {
+                    "type": "string"
+                },
+                "code": {
+                    "type": "string"
+                },
+                "company": {
+                    "$ref": "#/definitions/superadmin.SimpleRef"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "deleted_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
         "superadmin.FacilityListItem": {
             "type": "object",
             "properties": {
@@ -6218,8 +6155,8 @@ const docTemplate = `{
                 "code": {
                     "type": "string"
                 },
-                "company_id": {
-                    "type": "string"
+                "company": {
+                    "$ref": "#/definitions/superadmin.SimpleRef"
                 },
                 "created_at": {
                     "type": "string"
@@ -6238,8 +6175,8 @@ const docTemplate = `{
         "superadmin.FacilitySKUListItem": {
             "type": "object",
             "properties": {
-                "company_id": {
-                    "type": "string"
+                "company": {
+                    "$ref": "#/definitions/superadmin.SimpleRef"
                 },
                 "created_at": {
                     "type": "string"
@@ -6247,8 +6184,8 @@ const docTemplate = `{
                 "description": {
                     "type": "string"
                 },
-                "facility_id": {
-                    "type": "string"
+                "facility": {
+                    "$ref": "#/definitions/superadmin.SimpleRef"
                 },
                 "high_stock_threshold": {
                     "type": "number"
@@ -6259,10 +6196,33 @@ const docTemplate = `{
                 "low_stock_threshold": {
                     "type": "number"
                 },
+                "sku": {
+                    "$ref": "#/definitions/superadmin.FacilitySKUSKU"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "superadmin.FacilitySKUSKU": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "type": "string"
+                },
+                "facility_sku_id": {
+                    "type": "string"
+                },
+                "sku_code": {
+                    "type": "string"
+                },
                 "sku_id": {
                     "type": "string"
                 },
-                "status": {
+                "sku_name": {
+                    "type": "string"
+                },
+                "unit": {
                     "type": "string"
                 }
             }
@@ -6377,6 +6337,15 @@ const docTemplate = `{
                 "total": {
                     "type": "integer"
                 },
+                "total_in": {
+                    "type": "number"
+                },
+                "total_in_hand_stock": {
+                    "type": "number"
+                },
+                "total_out": {
+                    "type": "number"
+                },
                 "total_pages": {
                     "type": "integer"
                 }
@@ -6405,22 +6374,45 @@ const docTemplate = `{
                 }
             }
         },
+        "superadmin.SimpleRef": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
         "superadmin.StockOnHandItem": {
             "type": "object",
             "properties": {
-                "company_id": {
-                    "type": "string"
+                "company": {
+                    "$ref": "#/definitions/superadmin.SimpleRef"
                 },
-                "facility_id": {
-                    "type": "string"
+                "facility": {
+                    "$ref": "#/definitions/superadmin.SimpleRef"
                 },
                 "id": {
                     "type": "string"
                 },
+                "last_movement": {
+                    "type": "string"
+                },
+                "max_stock": {
+                    "type": "number"
+                },
+                "min_stock": {
+                    "type": "number"
+                },
                 "on_hand_qty": {
                     "type": "number"
                 },
-                "sku_id": {
+                "sku": {
+                    "$ref": "#/definitions/superadmin.StockOnHandSKU"
+                },
+                "status": {
                     "type": "string"
                 },
                 "updated_at": {
@@ -6428,11 +6420,34 @@ const docTemplate = `{
                 }
             }
         },
+        "superadmin.StockOnHandSKU": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "type": "string"
+                },
+                "facility_sku_id": {
+                    "type": "string"
+                },
+                "sku_code": {
+                    "type": "string"
+                },
+                "sku_id": {
+                    "type": "string"
+                },
+                "sku_name": {
+                    "type": "string"
+                },
+                "unit": {
+                    "type": "string"
+                }
+            }
+        },
         "superadmin.TransactionListItem": {
             "type": "object",
             "properties": {
-                "company_id": {
-                    "type": "string"
+                "company": {
+                    "$ref": "#/definitions/superadmin.SimpleRef"
                 },
                 "created_at": {
                     "type": "string"
@@ -6488,6 +6503,10 @@ const docTemplate = `{
                 "last_name"
             ],
             "properties": {
+                "company_id": {
+                    "description": "Required if IsSuperadmin=false, must be empty if IsSuperadmin=true",
+                    "type": "string"
+                },
                 "email": {
                     "type": "string"
                 },

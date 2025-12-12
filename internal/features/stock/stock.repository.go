@@ -211,6 +211,7 @@ func (r *stockRepository) ListOnHandStock(ctx context.Context, companyID uuid.UU
 			CASE 
 				WHEN stock_balances.on_hand_qty = 0 THEN 'out_of_stock'
 				WHEN stock_balances.on_hand_qty <= COALESCE(facility_skus.low_stock_threshold, 0) THEN 'low'
+				WHEN COALESCE(facility_skus.high_stock_threshold, 0) > 0 AND stock_balances.on_hand_qty > COALESCE(facility_skus.high_stock_threshold, 0) THEN 'overstock'
 				ELSE 'available'
 			END as status,
 			(
@@ -247,8 +248,10 @@ func (r *stockRepository) ListOnHandStock(ctx context.Context, companyID uuid.UU
 			query = query.Where("stock_balances.on_hand_qty = 0")
 		case "low":
 			query = query.Where("stock_balances.on_hand_qty > 0 AND stock_balances.on_hand_qty <= COALESCE(facility_skus.low_stock_threshold, 0)")
+		case "overstock":
+			query = query.Where("COALESCE(facility_skus.high_stock_threshold, 0) > 0 AND stock_balances.on_hand_qty > COALESCE(facility_skus.high_stock_threshold, 0)")
 		case "available":
-			query = query.Where("stock_balances.on_hand_qty > COALESCE(facility_skus.low_stock_threshold, 0)")
+			query = query.Where("stock_balances.on_hand_qty > COALESCE(facility_skus.low_stock_threshold, 0) AND (COALESCE(facility_skus.high_stock_threshold, 0) = 0 OR stock_balances.on_hand_qty <= COALESCE(facility_skus.high_stock_threshold, 0))")
 		}
 	}
 

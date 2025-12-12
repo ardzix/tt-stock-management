@@ -141,7 +141,7 @@ func (h *StockHandler) ListTransactions(c *fiber.Ctx) error {
 // @Produce json
 // @Param facility_id query string false "Filter by facility"
 // @Param sku_id query string false "Filter by SKU"
-// @Param status query string false "Filter by status (available/low/out_of_stock)"
+// @Param status query string false "Filter by status (available/low/out_of_stock/overstock)"
 // @Param page query int false "Page number" default(1)
 // @Param limit query int false "Items per page" default(10)
 // @Success 200 {object} helper.Response{data=ListOnHandStockResponse}

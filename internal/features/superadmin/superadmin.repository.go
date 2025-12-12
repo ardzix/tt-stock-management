@@ -3,6 +3,7 @@ package superadmin
 import (
 	"StockManagementServer/internal/model"
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -319,6 +320,18 @@ func (r *superadminRepository) ListFacilities(ctx context.Context, filter *ListF
 	return facilities, total, err
 }
 
+func (r *superadminRepository) GetFacilityByID(ctx context.Context, id uuid.UUID) (*model.Facility, error) {
+	var facility model.Facility
+	err := r.db.WithContext(ctx).Where("id = ?", id).First(&facility).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &facility, nil
+}
+
 func (r *superadminRepository) ListFacilitySKUs(ctx context.Context, filter *ListFacilitySKUFilter) ([]*model.FacilitySKU, int64, error) {
 	var items []*model.FacilitySKU
 	var total int64
@@ -411,20 +424,72 @@ func (r *superadminRepository) ListTransactions(ctx context.Context, filter *Lis
 	return items, total, err
 }
 
-func (r *superadminRepository) ListStockOnHand(ctx context.Context, filter *ListStockOnHandFilter) ([]*model.StockBalance, int64, error) {
-	var items []*model.StockBalance
+// stockOnHandQueryResult struct for query result with all needed fields
+type stockOnHandQueryResult struct {
+	BalanceID     uuid.UUID  `gorm:"column:balance_id"`
+	CompanyID     uuid.UUID  `gorm:"column:company_id"`
+	FacilityID    uuid.UUID  `gorm:"column:facility_id"`
+	SKUID         uuid.UUID  `gorm:"column:sku_id"`
+	OnHandQty     float64    `gorm:"column:on_hand_qty"`
+	UpdatedAt     time.Time  `gorm:"column:updated_at"`
+	FacilitySKUID uuid.UUID  `gorm:"column:facility_sku_id"`
+	SKUCode       string     `gorm:"column:sku_code"`
+	SKUName       string     `gorm:"column:sku_name"`
+	Category      string     `gorm:"column:category"`
+	Unit          string     `gorm:"column:unit"`
+	MinStock      float64    `gorm:"column:min_stock"`
+	MaxStock      float64    `gorm:"column:max_stock"`
+	Status        string     `gorm:"column:status"`
+	LastMovement  *time.Time `gorm:"column:last_movement"`
+}
+
+func (r *superadminRepository) ListStockOnHand(ctx context.Context, filter *ListStockOnHandFilter) ([]*StockOnHandData, int64, error) {
+	var queryResults []stockOnHandQueryResult
 	var total int64
 
-	query := r.db.WithContext(ctx).Model(&model.StockBalance{})
+	// Build query with JOINs to get all needed data
+	query := r.db.WithContext(ctx).
+		Table("stock_balances").
+		Select(`
+			stock_balances.id as balance_id,
+			stock_balances.company_id,
+			stock_balances.facility_id,
+			stock_balances.sku_id,
+			stock_balances.on_hand_qty,
+			stock_balances.updated_at,
+			COALESCE(facility_skus.id, '00000000-0000-0000-0000-000000000000'::uuid) as facility_sku_id,
+			skus.sku_code,
+			skus.name as sku_name,
+			COALESCE(skus.category, '') as category,
+			skus.unit,
+			COALESCE(facility_skus.low_stock_threshold, 0) as min_stock,
+			COALESCE(facility_skus.high_stock_threshold, 0) as max_stock,
+			CASE 
+				WHEN stock_balances.on_hand_qty = 0 THEN 'out_of_stock'
+				WHEN stock_balances.on_hand_qty <= COALESCE(facility_skus.low_stock_threshold, 0) THEN 'low'
+				WHEN COALESCE(facility_skus.high_stock_threshold, 0) > 0 AND stock_balances.on_hand_qty > COALESCE(facility_skus.high_stock_threshold, 0) THEN 'overstock'
+				ELSE 'available'
+			END as status,
+			(
+				SELECT MAX(st.trx_date)
+				FROM stock_transactions st
+				INNER JOIN stock_transaction_lines stl ON stl.transaction_id = st.id
+				WHERE st.company_id = stock_balances.company_id
+					AND stl.facility_id = stock_balances.facility_id
+					AND stl.sku_id = stock_balances.sku_id
+			) as last_movement
+		`).
+		Joins("JOIN skus ON skus.id = stock_balances.sku_id").
+		Joins("LEFT JOIN facility_skus ON facility_skus.facility_id = stock_balances.facility_id AND facility_skus.sku_id = stock_balances.sku_id AND facility_skus.deleted_at IS NULL")
 
 	if filter.CompanyID != nil {
-		query = query.Where("company_id = ?", *filter.CompanyID)
+		query = query.Where("stock_balances.company_id = ?", *filter.CompanyID)
 	}
 	if filter.FacilityID != nil {
-		query = query.Where("facility_id = ?", *filter.FacilityID)
+		query = query.Where("stock_balances.facility_id = ?", *filter.FacilityID)
 	}
 	if filter.SkuID != nil {
-		query = query.Where("sku_id = ?", *filter.SkuID)
+		query = query.Where("stock_balances.sku_id = ?", *filter.SkuID)
 	}
 
 	if err := query.Count(&total).Error; err != nil {
@@ -444,11 +509,38 @@ func (r *superadminRepository) ListStockOnHand(ctx context.Context, filter *List
 	}
 	offset := (page - 1) * limit
 
-	err := query.Order("updated_at DESC").
+	err := query.Order("stock_balances.updated_at DESC").
 		Limit(limit).
 		Offset(offset).
-		Find(&items).Error
-	return items, total, err
+		Scan(&queryResults).Error
+	if err != nil {
+		return nil, 0, err
+	}
+
+	// Convert query results to StockOnHandData
+	items := make([]*StockOnHandData, 0, len(queryResults))
+	for _, qr := range queryResults {
+		data := &StockOnHandData{
+			BalanceID:     qr.BalanceID,
+			CompanyID:     qr.CompanyID,
+			FacilityID:    qr.FacilityID,
+			SKUID:         qr.SKUID,
+			OnHandQty:     qr.OnHandQty,
+			UpdatedAt:     qr.UpdatedAt,
+			FacilitySKUID: qr.FacilitySKUID,
+			SKUCode:       qr.SKUCode,
+			SKUName:       qr.SKUName,
+			Category:      qr.Category,
+			Unit:          qr.Unit,
+			MinStock:      qr.MinStock,
+			MaxStock:      qr.MaxStock,
+			Status:        qr.Status,
+			LastMovement:  qr.LastMovement,
+		}
+		items = append(items, data)
+	}
+
+	return items, total, nil
 }
 
 

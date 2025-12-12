@@ -484,6 +484,35 @@ func (h *SuperadminHandler) ListFacilities(c *fiber.Ctx) error {
 	return helper.SendSuccess(c, fiber.StatusOK, "Facilities retrieved successfully", result)
 }
 
+// GetFacility godoc
+// @Summary Get facility by ID (Superadmin only)
+// @Description Get details of a specific facility
+// @Tags Superadmin
+// @Produce json
+// @Security BearerAuth
+// @Param id path string true "Facility ID" format(uuid)
+// @Success 200 {object} helper.Response{data=FacilityDetailResponse}
+// @Failure 404 {object} helper.Response
+// @Failure 500 {object} helper.Response
+// @Router /api/v1/superadmin/facilities/{id} [get]
+func (h *SuperadminHandler) GetFacility(c *fiber.Ctx) error {
+	idParam := c.Params("id")
+	id, err := uuid.Parse(idParam)
+	if err != nil {
+		return helper.SendBadRequest(c, "Invalid facility ID")
+	}
+
+	result, err := h.service.GetFacility(c.Context(), id)
+	if err != nil {
+		if err.Error() == "facility not found" {
+			return helper.SendNotFound(c, "Facility not found")
+		}
+		return helper.SendInternalServerError(c, err.Error())
+	}
+
+	return helper.SendSuccess(c, fiber.StatusOK, "Facility retrieved successfully", result)
+}
+
 // ListFacilitySKUs godoc
 // @Summary List facility SKUs (Superadmin only)
 // @Description List facility SKUs with optional filters by company, facility, sku

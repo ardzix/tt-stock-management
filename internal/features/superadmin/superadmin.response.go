@@ -108,16 +108,39 @@ type FacilityListItem struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+type FacilityDetailResponse struct {
+	ID        uuid.UUID  `json:"id"`
+	Company   SimpleRef  `json:"company"`
+	Code      string     `json:"code"`
+	Name      string     `json:"name"`
+	Address   string     `json:"address"`
+	City      string     `json:"city"`
+	Capacity  float64    `json:"capacity"`
+	Status    string     `json:"status"`
+	CreatedAt time.Time  `json:"created_at"`
+	UpdatedAt time.Time  `json:"updated_at"`
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+}
+
 type FacilitySKUListItem struct {
-	ID                 uuid.UUID `json:"id"`
-	Company            SimpleRef `json:"company"`
-	Facility           SimpleRef `json:"facility"`
-	SKU                SimpleRef `json:"sku"`
-	Description        string    `json:"description"`
-	LowStockThreshold  float64   `json:"low_stock_threshold"`
-	HighStockThreshold float64   `json:"high_stock_threshold"`
-	Status             string    `json:"status"`
-	CreatedAt          time.Time `json:"created_at"`
+	ID                 uuid.UUID        `json:"id"`
+	Company            SimpleRef        `json:"company"`
+	Facility           SimpleRef        `json:"facility"`
+	SKU                FacilitySKUSKU   `json:"sku"`
+	Description        string           `json:"description"`
+	LowStockThreshold  float64          `json:"low_stock_threshold"`
+	HighStockThreshold float64          `json:"high_stock_threshold"`
+	Status             string           `json:"status"`
+	CreatedAt          time.Time        `json:"created_at"`
+}
+
+type FacilitySKUSKU struct {
+	SKUID        uuid.UUID `json:"sku_id"`
+	FacilitySKUID uuid.UUID `json:"facility_sku_id"`
+	SKUName      string    `json:"sku_name"`
+	SKUCode      string    `json:"sku_code"`
+	Category     string    `json:"category"`
+	Unit         string    `json:"unit"`
 }
 
 type TransactionListItem struct {
@@ -132,12 +155,25 @@ type TransactionListItem struct {
 }
 
 type StockOnHandItem struct {
-	ID        uuid.UUID `json:"id"`
-	Company   SimpleRef `json:"company"`
-	Facility  SimpleRef `json:"facility"`
-	SKU       SimpleRef `json:"sku"`
-	OnHandQty float64   `json:"on_hand_qty"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID           uuid.UUID        `json:"id"`
+	Company      SimpleRef        `json:"company"`
+	Facility     SimpleRef        `json:"facility"`
+	SKU          StockOnHandSKU   `json:"sku"`
+	OnHandQty    float64          `json:"on_hand_qty"`
+	MinStock     float64          `json:"min_stock"`
+	MaxStock     float64          `json:"max_stock"`
+	Status       string           `json:"status"`
+	LastMovement *time.Time       `json:"last_movement,omitempty"`
+	UpdatedAt    time.Time        `json:"updated_at"`
+}
+
+type StockOnHandSKU struct {
+	SKUID         uuid.UUID `json:"sku_id"`
+	FacilitySKUID  uuid.UUID `json:"facility_sku_id"`
+	SKUName        string    `json:"sku_name"`
+	SKUCode        string    `json:"sku_code"`
+	Category       string    `json:"category"`
+	Unit           string    `json:"unit"`
 }
 
 type ListFacilitiesResponse struct {

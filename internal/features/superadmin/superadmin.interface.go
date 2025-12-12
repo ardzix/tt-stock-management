@@ -34,9 +34,10 @@ type SuperadminRepository interface {
 
 	// Data overview (superadmin read-only)
 	ListFacilities(ctx context.Context, filter *ListFacilitiesFilter) ([]*model.Facility, int64, error)
+	GetFacilityByID(ctx context.Context, id uuid.UUID) (*model.Facility, error)
 	ListFacilitySKUs(ctx context.Context, filter *ListFacilitySKUFilter) ([]*model.FacilitySKU, int64, error)
 	ListTransactions(ctx context.Context, filter *ListTransactionsFilter) ([]*model.StockTransaction, int64, error)
-	ListStockOnHand(ctx context.Context, filter *ListStockOnHandFilter) ([]*model.StockBalance, int64, error)
+	ListStockOnHand(ctx context.Context, filter *ListStockOnHandFilter) ([]*StockOnHandData, int64, error)
 }
 
 type DashboardData struct {
@@ -88,6 +89,7 @@ type SuperadminService interface {
 
 	// Data overview (superadmin read-only)
 	ListFacilities(ctx context.Context, req *ListFacilitiesRequest) (*ListFacilitiesResponse, error)
+	GetFacility(ctx context.Context, id uuid.UUID) (*FacilityDetailResponse, error)
 	ListFacilitySKUs(ctx context.Context, req *ListFacilitySKURequest) (*ListFacilitySKUResponse, error)
 	ListTransactions(ctx context.Context, req *ListTransactionsRequest) (*ListTransactionsResponse, error)
 	ListStockOnHand(ctx context.Context, req *ListStockOnHandRequest) (*ListStockOnHandResponse, error)
@@ -126,5 +128,24 @@ type ListStockOnHandFilter struct {
 	SkuID      *uuid.UUID
 	Page       int
 	Limit      int
+}
+
+// StockOnHandData contains all data needed for stock on-hand response
+type StockOnHandData struct {
+	BalanceID     uuid.UUID
+	CompanyID     uuid.UUID
+	FacilityID    uuid.UUID
+	SKUID         uuid.UUID
+	OnHandQty     float64
+	UpdatedAt     time.Time
+	FacilitySKUID uuid.UUID
+	SKUCode       string
+	SKUName       string
+	Category      string
+	Unit          string
+	MinStock      float64
+	MaxStock      float64
+	Status        string
+	LastMovement  *time.Time
 }
 

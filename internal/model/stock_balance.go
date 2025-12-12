@@ -11,6 +11,7 @@ const (
 	StockStatusAvailable  = "available"
 	StockStatusLow        = "low"
 	StockStatusOutOfStock = "out_of_stock"
+	StockStatusOverstock  = "overstock"
 )
 
 type StockBalance struct {
@@ -37,13 +38,16 @@ func (StockBalance) TableName() string {
 	return "stock_balances"
 }
 
-// GetStatus returns the stock status based on threshold
-func (sb *StockBalance) GetStatus(threshold float64) string {
+// GetStatus returns the stock status based on thresholds
+func (sb *StockBalance) GetStatus(lowThreshold, maxThreshold float64) string {
 	if sb.OnHandQty == 0 {
 		return StockStatusOutOfStock
 	}
-	if sb.OnHandQty <= threshold {
+	if sb.OnHandQty <= lowThreshold {
 		return StockStatusLow
+	}
+	if maxThreshold > 0 && sb.OnHandQty > maxThreshold {
+		return StockStatusOverstock
 	}
 	return StockStatusAvailable
 }

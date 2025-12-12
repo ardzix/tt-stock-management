@@ -96,6 +96,7 @@ func RouteV1(r fiber.Router) {
 	superadminRoute.Get("/dashboard", superadminHandler.GetDashboard)
 
 	// Data overview (superadmin read-only)
+	superadminRoute.Get("/facilities/:id", superadminHandler.GetFacility)
 	superadminRoute.Get("/facilities", superadminHandler.ListFacilities)
 	superadminRoute.Get("/facility-skus", superadminHandler.ListFacilitySKUs)
 	superadminRoute.Get("/transactions", superadminHandler.ListTransactions)

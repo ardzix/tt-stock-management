@@ -590,6 +590,40 @@ func (s *superadminService) ListFacilities(ctx context.Context, req *ListFacilit
 	}, nil
 }
 
+func (s *superadminService) GetFacility(ctx context.Context, id uuid.UUID) (*FacilityDetailResponse, error) {
+	facility, err := s.repo.GetFacilityByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if facility == nil {
+		return nil, errors.New("facility not found")
+	}
+
+	// Load company name
+	companyMap, _ := s.loadCompanyNames(ctx, []uuid.UUID{facility.CompanyID})
+	company := companyMap[facility.CompanyID]
+
+	resp := &FacilityDetailResponse{
+		ID:        facility.ID,
+		Company:   company,
+		Code:      facility.Code,
+		Name:      facility.Name,
+		Address:   facility.Address,
+		City:      facility.City,
+		Capacity:  facility.Capacity,
+		Status:    facility.Status,
+		CreatedAt: facility.CreatedAt,
+		UpdatedAt: facility.UpdatedAt,
+	}
+
+	if facility.DeletedAt.Valid {
+		deletedAt := facility.DeletedAt.Time
+		resp.DeletedAt = &deletedAt
+	}
+
+	return resp, nil
+}
+
 func (s *superadminService) ListFacilitySKUs(ctx context.Context, req *ListFacilitySKURequest) (*ListFacilitySKUResponse, error) {
 	page, limit := normalizePagination(req.Page, req.Limit)
 	filter := &ListFacilitySKUFilter{
@@ -631,15 +665,23 @@ func (s *superadminService) ListFacilitySKUs(ctx context.Context, req *ListFacil
 
 	companyMap, _ := s.loadCompanyNames(ctx, itemsCompanyIDsFromFacilitySKUs(items))
 	facilityMap, _ := s.loadFacilityNames(ctx, itemsFacilityIDsFromFacilitySKUs(items))
-	skuMap, _ := s.loadSKUNames(ctx, itemsSKUIDsFromFacilitySKUs(items))
+	skuMap, _ := s.loadSKUDetails(ctx, itemsSKUIDsFromFacilitySKUs(items))
 
 	respData := make([]FacilitySKUListItem, 0, len(items))
 	for _, it := range items {
+		skuDetail := skuMap[it.SkuId]
 		respData = append(respData, FacilitySKUListItem{
 			ID:                 it.ID,
 			Company:            companyMap[it.CompanyID],
 			Facility:           facilityMap[it.FacilityID],
-			SKU:                skuMap[it.SkuId],
+			SKU: FacilitySKUSKU{
+				SKUID:        skuDetail.SKUID,
+				FacilitySKUID: it.ID, // facility_sku_id is the FacilitySKU.ID
+				SKUName:      skuDetail.SKUName,
+				SKUCode:      skuDetail.SKUCode,
+				Category:     skuDetail.Category,
+				Unit:         skuDetail.Unit,
+			},
 			Description:        it.Description,
 			LowStockThreshold:  it.LowStockThreshold,
 			HighStockThreshold: it.HighStockThreshold,
@@ -784,19 +826,36 @@ func (s *superadminService) ListStockOnHand(ctx context.Context, req *ListStockO
 		totalPages++
 	}
 
-	companyMap, _ := s.loadCompanyNames(ctx, itemsCompanyIDsFromStockBalances(items))
-	facilityMap, _ := s.loadFacilityNames(ctx, itemsFacilityIDsFromStockBalances(items))
-	skuMap, _ := s.loadSKUNames(ctx, itemsSKUIDsFromStockBalances(items))
+	// Get company and facility names
+	companyIDs := make([]uuid.UUID, 0, len(items))
+	facilityIDs := make([]uuid.UUID, 0, len(items))
+	for _, it := range items {
+		companyIDs = append(companyIDs, it.CompanyID)
+		facilityIDs = append(facilityIDs, it.FacilityID)
+	}
+	companyMap, _ := s.loadCompanyNames(ctx, companyIDs)
+	facilityMap, _ := s.loadFacilityNames(ctx, facilityIDs)
 
 	respData := make([]StockOnHandItem, 0, len(items))
 	for _, it := range items {
 		respData = append(respData, StockOnHandItem{
-			ID:        it.ID,
+			ID:        it.BalanceID,
 			Company:   companyMap[it.CompanyID],
 			Facility:  facilityMap[it.FacilityID],
-			SKU:       skuMap[it.SkuId],
-			OnHandQty: it.OnHandQty,
-			UpdatedAt: it.UpdatedAt,
+			SKU: StockOnHandSKU{
+				SKUID:        it.SKUID,
+				FacilitySKUID: it.FacilitySKUID,
+				SKUName:      it.SKUName,
+				SKUCode:      it.SKUCode,
+				Category:     it.Category,
+				Unit:         it.Unit,
+			},
+			OnHandQty:    it.OnHandQty,
+			MinStock:     it.MinStock,
+			MaxStock:     it.MaxStock,
+			Status:       it.Status,
+			LastMovement: it.LastMovement,
+			UpdatedAt:    it.UpdatedAt,
 		})
 	}
 
@@ -869,6 +928,37 @@ func (s *superadminService) loadSKUNames(ctx context.Context, ids []uuid.UUID) (
 	}
 	for _, ssku := range skus {
 		res[ssku.ID] = SimpleRef{ID: ssku.ID, Name: ssku.Name}
+	}
+	return res, nil
+}
+
+// SKUDetail contains full SKU information
+type SKUDetail struct {
+	SKUID   uuid.UUID
+	SKUName string
+	SKUCode string
+	Category string
+	Unit    string
+}
+
+func (s *superadminService) loadSKUDetails(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]SKUDetail, error) {
+	res := make(map[uuid.UUID]SKUDetail)
+	if len(ids) == 0 {
+		return res, nil
+	}
+	unique := dedupUUID(ids)
+	var skus []model.SKU
+	if err := config.GetDBConnection().WithContext(ctx).Select("id", "sku_code", "name", "category", "unit").Where("id IN ?", unique).Find(&skus).Error; err != nil {
+		return res, err
+	}
+	for _, ssku := range skus {
+		res[ssku.ID] = SKUDetail{
+			SKUID:    ssku.ID,
+			SKUName:  ssku.Name,
+			SKUCode:  ssku.SKUCode,
+			Category: ssku.Category,
+			Unit:     ssku.Unit,
+		}
 	}
 	return res, nil
 }
