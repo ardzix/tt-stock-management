@@ -218,7 +218,7 @@ func (r *dashboardRepository) GetTopProducts(ctx context.Context, companyID uuid
 			COUNT(DISTINCT st.id) as trx_count
 		FROM stock_transaction_lines stl
 		JOIN stock_transactions st ON st.id = stl.transaction_id
-		JOIN skus s ON s.id = stl.sku_id
+		JOIN skus s ON s.id = stl.sku_id AND s.deleted_at IS NULL
 		WHERE st.company_id = ?
 		AND st.trx_type = ?
 		AND st.deleted_at IS NULL
@@ -316,7 +316,7 @@ func (r *dashboardRepository) GetTopMovingSKUs(ctx context.Context, companyID uu
 				), 0) as on_hand_qty
 			FROM stock_transaction_lines stl
 			JOIN stock_transactions st ON st.id = stl.transaction_id
-			JOIN skus s ON s.id = stl.sku_id
+			JOIN skus s ON s.id = stl.sku_id AND s.deleted_at IS NULL
 			WHERE st.company_id = ?
 				AND st.trx_date >= ?
 				AND st.deleted_at IS NULL

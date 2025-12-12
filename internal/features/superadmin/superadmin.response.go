@@ -48,8 +48,12 @@ type ListUsersResponse struct {
 type CompanySummaryResponse struct {
 	ID        uuid.UUID `json:"id"`
 	Name      string    `json:"name"`
+	PICName   string    `json:"pic_name"`
+	Address   string    `json:"address"`
 	Email     string    `json:"email"`
+	Logo      string    `json:"logo"`
 	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 type CompanyDetailResponse struct {
@@ -144,14 +148,29 @@ type FacilitySKUSKU struct {
 }
 
 type TransactionListItem struct {
-	ID        uuid.UUID `json:"id"`
-	Company   SimpleRef `json:"company"`
-	TrxNo     string    `json:"trx_no"`
-	TrxType   string    `json:"trx_type"`
-	TrxDate   time.Time `json:"trx_date"`
-	Purpose   string    `json:"purpose"`
-	Endpoint  string    `json:"endpoint"`
-	CreatedAt time.Time `json:"created_at"`
+	ID        uuid.UUID              `json:"id"`
+	Company   SimpleRef               `json:"company"`
+	TrxNo     string                  `json:"trx_no"`
+	TrxType   string                  `json:"trx_type"`
+	TrxDate   time.Time               `json:"trx_date"`
+	Purpose   string                  `json:"purpose"`
+	Endpoint  string                  `json:"endpoint"`
+	CreatedAt time.Time               `json:"created_at"`
+	Lines     []TransactionLineItem   `json:"lines"`
+}
+
+type TransactionLineItem struct {
+	SKU      TransactionLineSKU `json:"sku"`
+	Quantity float64            `json:"quantity"`
+	Warehouse SimpleRef          `json:"warehouse"`
+}
+
+type TransactionLineSKU struct {
+	SKUID        uuid.UUID `json:"sku_id"`
+	FacilitySKUID uuid.UUID `json:"facility_sku_id"`
+	SKUCode      string    `json:"sku_code"`
+	SKUName      string    `json:"sku_name"`
+	Unit         string    `json:"unit"`
 }
 
 type StockOnHandItem struct {
@@ -282,8 +301,12 @@ func ToCompanySummaryResponse(c *model.Company) CompanySummaryResponse {
 	return CompanySummaryResponse{
 		ID:        c.ID,
 		Name:      c.Name,
+		PICName:   c.PICName,
+		Address:   c.Address,
 		Email:     c.Email,
+		Logo:      c.Logo,
 		CreatedAt: c.CreatedAt,
+		UpdatedAt: c.UpdatedAt,
 	}
 }
 

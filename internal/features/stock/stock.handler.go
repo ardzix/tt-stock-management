@@ -3,10 +3,12 @@ package stock
 import (
 	"StockManagementServer/pkg/helper"
 	"fmt"
+	"time"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
+	"github.com/xuri/excelize/v2"
 )
 
 type StockHandler struct {
@@ -181,4 +183,105 @@ func (h *StockHandler) ListOnHandStock(c *fiber.Ctx) error {
 	}
 
 	return helper.SendSuccess(c, fiber.StatusOK, "Stock balance retrieved successfully", result)
+}
+
+// DownloadOnHandStock godoc
+// @Summary Download on-hand stock as Excel
+// @Description Download current stock balance as Excel file with the same filters as list endpoint
+// @Tags Stock Balance
+// @Produce application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+// @Param facility_id query string false "Filter by facility"
+// @Param sku_id query string false "Filter by SKU"
+// @Param status query string false "Filter by status (available/low/out_of_stock/overstock)"
+// @Success 200 {file} application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+// @Failure 500 {object} helper.Response
+// @Security BearerAuth
+// @Router /api/v1/stock/on-hand/download [get]
+func (h *StockHandler) DownloadOnHandStock(c *fiber.Ctx) error {
+	companyID, err := helper.GetCompanyIDFromFiberContext(c)
+	if err != nil {
+		return helper.SendUnauthorized(c, "Unauthorized")
+	}
+
+	var req OnHandStockRequest
+	if err := c.QueryParser(&req); err != nil {
+		return helper.SendBadRequest(c, "Invalid query parameters")
+	}
+
+	// Set limit to a large number to get all data for export
+	req.Limit = 10000
+	req.Page = 1
+
+	result, err := h.service.ListOnHandStock(c.Context(), companyID, &req)
+	if err != nil {
+		return helper.SendInternalServerError(c, err.Error())
+	}
+
+	// Create Excel file
+	f := excelize.NewFile()
+	defer func() {
+		if err := f.Close(); err != nil {
+			fmt.Printf("Error closing Excel file: %v\n", err)
+		}
+	}()
+
+	sheetName := "Stock On Hand"
+	index, err := f.NewSheet(sheetName)
+	if err != nil {
+		return helper.SendInternalServerError(c, "Failed to create Excel sheet")
+	}
+	f.SetActiveSheet(index)
+	f.DeleteSheet("Sheet1")
+
+	// Set headers
+	headers := []string{"SKU Code", "SKU Name", "Category", "Warehouse", "On Hand Qty", "Unit", "Min Stock", "Max Stock", "Status", "Last Movement", "Facility Name"}
+	for i, header := range headers {
+		cell := fmt.Sprintf("%c1", 'A'+i)
+		f.SetCellValue(sheetName, cell, header)
+	}
+
+	// Style header row
+	headerStyle, err := f.NewStyle(&excelize.Style{
+		Font: &excelize.Font{Bold: true},
+		Fill: excelize.Fill{Type: "pattern", Color: []string{"#E0E0E0"}, Pattern: 1},
+	})
+	if err == nil {
+		f.SetCellStyle(sheetName, "A1", fmt.Sprintf("%c1", 'A'+len(headers)-1), headerStyle)
+	}
+
+	// Write data
+	for i, item := range result.Data {
+		row := i + 2
+		f.SetCellValue(sheetName, fmt.Sprintf("A%d", row), item.SKUCode)
+		f.SetCellValue(sheetName, fmt.Sprintf("B%d", row), item.SKUName)
+		f.SetCellValue(sheetName, fmt.Sprintf("C%d", row), item.Category)
+		f.SetCellValue(sheetName, fmt.Sprintf("D%d", row), item.Warehouse)
+		f.SetCellValue(sheetName, fmt.Sprintf("E%d", row), item.OnHandQty)
+		f.SetCellValue(sheetName, fmt.Sprintf("F%d", row), item.UnitOfMeasure)
+		f.SetCellValue(sheetName, fmt.Sprintf("G%d", row), item.MinStock)
+		f.SetCellValue(sheetName, fmt.Sprintf("H%d", row), item.MaxStock)
+		f.SetCellValue(sheetName, fmt.Sprintf("I%d", row), item.Status)
+		if item.LastMovement != nil {
+			f.SetCellValue(sheetName, fmt.Sprintf("J%d", row), item.LastMovement.Format("2006-01-02 15:04:05"))
+		}
+		f.SetCellValue(sheetName, fmt.Sprintf("K%d", row), item.FacilityName)
+	}
+
+	// Auto-fit columns
+	for i := 0; i < len(headers); i++ {
+		col := string(rune('A' + i))
+		f.SetColWidth(sheetName, col, col, 15)
+	}
+
+	// Set response headers
+	c.Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	filename := fmt.Sprintf("stock_on_hand_%s.xlsx", time.Now().Format("20060102_150405"))
+	c.Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s", filename))
+
+	// Write Excel file to response
+	if err := f.Write(c.Response().BodyWriter()); err != nil {
+		return helper.SendInternalServerError(c, "Failed to write Excel file")
+	}
+
+	return nil
 }

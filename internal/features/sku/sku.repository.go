@@ -24,7 +24,7 @@ func (r *skuRepository) Create(ctx context.Context, sku *model.SKU) error {
 
 func (r *skuRepository) FindByID(ctx context.Context, id uuid.UUID) (*model.SKU, error) {
 	var sku model.SKU
-	err := r.db.WithContext(ctx).Where("id = ?", id).First(&sku).Error
+	err := r.db.WithContext(ctx).Where("id = ? AND deleted_at IS NULL", id).First(&sku).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -36,7 +36,7 @@ func (r *skuRepository) FindByID(ctx context.Context, id uuid.UUID) (*model.SKU,
 
 func (r *skuRepository) FindBySKUCode(ctx context.Context, skuCode string) (*model.SKU, error) {
 	var sku model.SKU
-	err := r.db.WithContext(ctx).Where("sku_code = ?", skuCode).First(&sku).Error
+	err := r.db.WithContext(ctx).Where("sku_code = ? AND deleted_at IS NULL", skuCode).First(&sku).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil

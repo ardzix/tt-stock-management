@@ -101,6 +101,7 @@ func RouteV1(r fiber.Router) {
 	superadminRoute.Get("/facility-skus", superadminHandler.ListFacilitySKUs)
 	superadminRoute.Get("/transactions", superadminHandler.ListTransactions)
 	superadminRoute.Get("/stock-on-hand", superadminHandler.ListStockOnHand)
+	superadminRoute.Get("/stock-on-hand/download", superadminHandler.DownloadStockOnHand)
 
 	// Company routes - require CompanyRoleMiddleware
 	companyRoute := authRoute.Group("", middleware.CompanyRoleMiddleware)
@@ -175,6 +176,7 @@ func RouteV1(r fiber.Router) {
 	companyRoute.Get("/stock/transactions/:id", stockHandler.GetTransactionByID)
 	companyRoute.Post("/stock/transactions", stockHandler.CreateTransaction)
 	companyRoute.Get("/stock/on-hand", stockHandler.ListOnHandStock)
+	companyRoute.Get("/stock/on-hand/download", stockHandler.DownloadOnHandStock)
 
 	// Dashboard routes
 	dashboardRepo := dashboard.NewDashboardRepository(db)

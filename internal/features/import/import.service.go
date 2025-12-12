@@ -102,9 +102,9 @@ func (s *importService) ImportSKUAndFacilitySKU(ctx context.Context, companyID, 
 		lowThreshold, _ := strconv.ParseFloat(lowThresholdStr, 64)
 		highThreshold, _ := strconv.ParseFloat(highThresholdStr, 64)
 
-		// Find or create SKU
+		// Find or create SKU (only if not deleted)
 		var sku model.SKU
-		err = tx.Where("sku_code = ?", skuCode).First(&sku).Error
+		err = tx.Where("sku_code = ? AND deleted_at IS NULL", skuCode).First(&sku).Error
 		if err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				// Create new SKU
@@ -292,9 +292,9 @@ func (s *importService) ImportStockAdjustment(ctx context.Context, companyID, us
 			continue
 		}
 
-		// Find SKU
+		// Find SKU (only if not deleted)
 		var sku model.SKU
-		err = tx.Where("sku_code = ?", skuCode).First(&sku).Error
+		err = tx.Where("sku_code = ? AND deleted_at IS NULL", skuCode).First(&sku).Error
 		if err != nil {
 			result.FailedRows++
 			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: SKU with code '%s' not found", lineNum, skuCode))

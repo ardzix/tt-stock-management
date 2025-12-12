@@ -95,7 +95,7 @@ func (h *FacilityHandler) GetByID(c *fiber.Ctx) error {
 // @Tags Facility
 // @Produce json
 // @Param search query string false "Search by code or name"
-// @Param status query string false "Filter by status"
+// @Param status query string false "Filter by status (active/inactive)"
 // @Param page query int false "Page number" default(1)
 // @Param limit query int false "Items per page" default(10)
 // @Success 200 {object} helper.Response{data=ListFacilityResponse}

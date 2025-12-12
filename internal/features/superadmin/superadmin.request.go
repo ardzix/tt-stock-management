@@ -68,6 +68,7 @@ type DashboardRequest struct {
 type ListFacilitiesRequest struct {
 	CompanyID string `query:"company_id"` // optional UUID
 	Search    string `query:"search"`     // search by code/name
+	Status    string `query:"status"`     // filter by status (active/inactive)
 	Page      int    `query:"page"`
 	Limit     int    `query:"limit"`
 }

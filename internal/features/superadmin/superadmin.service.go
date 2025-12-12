@@ -7,6 +7,7 @@ import (
 	"StockManagementServer/pkg/helper"
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -172,6 +173,7 @@ func (s *superadminService) UpdateUser(ctx context.Context, id uuid.UUID, req *U
 	user.IsSuperadmin = req.IsSuperadmin
 
 	// Update password if provided
+	// Note: We set password to empty string if not provided, so repository knows not to update it
 	if req.Password != "" {
 		// Validate password strength
 		if err := helper.ValidateStrongPassword(req.Password); err != nil {
@@ -183,6 +185,9 @@ func (s *superadminService) UpdateUser(ctx context.Context, id uuid.UUID, req *U
 			return nil, err
 		}
 		user.Password = string(hashedPassword)
+	} else {
+		// Keep existing password - set to empty so repository knows not to update
+		user.Password = ""
 	}
 
 	if err := s.repo.UpdateUser(ctx, user); err != nil {
@@ -544,8 +549,10 @@ func (s *superadminService) GetDashboard(ctx context.Context, req *DashboardRequ
 func (s *superadminService) ListFacilities(ctx context.Context, req *ListFacilitiesRequest) (*ListFacilitiesResponse, error) {
 	page, limit := normalizePagination(req.Page, req.Limit)
 	filter := &ListFacilitiesFilter{
-		Page:  page,
-		Limit: limit,
+		Page:   page,
+		Limit:  limit,
+		Search: req.Search,
+		Status: req.Status,
 	}
 	if req.CompanyID != "" {
 		if id, err := uuid.Parse(req.CompanyID); err == nil {
@@ -554,7 +561,6 @@ func (s *superadminService) ListFacilities(ctx context.Context, req *ListFacilit
 			return nil, helper.NewCustomError(fiber.StatusBadRequest, "invalid company_id")
 		}
 	}
-	filter.Search = req.Search
 
 	items, total, err := s.repo.ListFacilities(ctx, filter)
 	if err != nil {
@@ -748,20 +754,78 @@ func (s *superadminService) ListTransactions(ctx context.Context, req *ListTrans
 
 	companyMap, _ := s.loadCompanyNames(ctx, itemsCompanyIDsFromTransactions(items))
 
+	// Collect all SKU IDs and Facility IDs from transaction lines
+	var skuIDs []uuid.UUID
+	var facilityIDs []uuid.UUID
+	for _, it := range items {
+		for _, line := range it.Lines {
+			skuIDs = append(skuIDs, line.SkuId)
+			facilityIDs = append(facilityIDs, line.FacilityID)
+		}
+	}
+
+	// Load SKU details and Facility names
+	skuMap, _ := s.loadSKUDetails(ctx, dedupUUID(skuIDs))
+	facilityMap, _ := s.loadFacilityNames(ctx, dedupUUID(facilityIDs))
+
+	// Load FacilitySKU IDs for facility_sku_id
+	facilitySKUMap := make(map[string]uuid.UUID) // key: "facility_id:sku_id"
+	if len(facilityIDs) > 0 && len(skuIDs) > 0 {
+		var facilitySKUs []model.FacilitySKU
+		config.GetDBConnection().WithContext(ctx).
+			Select("id", "facility_id", "sku_id").
+			Where("facility_id IN ? AND sku_id IN ? AND deleted_at IS NULL", dedupUUID(facilityIDs), dedupUUID(skuIDs)).
+			Find(&facilitySKUs)
+		for _, fs := range facilitySKUs {
+			key := fmt.Sprintf("%s:%s", fs.FacilityID.String(), fs.SkuId.String())
+			facilitySKUMap[key] = fs.ID
+		}
+	}
+
 	// Calculate totals from transaction lines
 	var totalIn float64
 	var totalOut float64
 
 	respData := make([]TransactionListItem, 0, len(items))
 	for _, it := range items {
-		// Accumulate totals based on transaction type and line quantities
+		// Build lines array
+		lines := make([]TransactionLineItem, 0, len(it.Lines))
 		for _, line := range it.Lines {
+			// Accumulate totals based on transaction type and line quantities
 			switch it.TrxType {
 			case model.TrxTypeIn, model.TrxTypeAdjustIn:
 				totalIn += line.Qty
 			case model.TrxTypeOut, model.TrxTypeAdjustOut:
 				totalOut += line.Qty
 			}
+
+			// Get SKU details
+			skuDetail := skuMap[line.SkuId]
+			
+			// Get facility_sku_id
+			key := fmt.Sprintf("%s:%s", line.FacilityID.String(), line.SkuId.String())
+			facilitySKUID := facilitySKUMap[key]
+			if facilitySKUID == uuid.Nil {
+				facilitySKUID = uuid.Nil // Will be empty UUID if not found
+			}
+
+			// Get warehouse (facility)
+			warehouse := facilityMap[line.FacilityID]
+			if warehouse.ID == uuid.Nil {
+				warehouse = SimpleRef{ID: line.FacilityID, Name: ""} // Fallback if not found
+			}
+
+			lines = append(lines, TransactionLineItem{
+				SKU: TransactionLineSKU{
+					SKUID:        line.SkuId,
+					FacilitySKUID: facilitySKUID,
+					SKUCode:      skuDetail.SKUCode,
+					SKUName:      skuDetail.SKUName,
+					Unit:         skuDetail.Unit,
+				},
+				Quantity: line.Qty,
+				Warehouse: warehouse,
+			})
 		}
 
 		respData = append(respData, TransactionListItem{
@@ -773,6 +837,7 @@ func (s *superadminService) ListTransactions(ctx context.Context, req *ListTrans
 			Purpose:   it.Purpose,
 			Endpoint:  it.Endpoint,
 			CreatedAt: it.CreatedAt,
+			Lines:     lines,
 		})
 	}
 
@@ -923,7 +988,7 @@ func (s *superadminService) loadSKUNames(ctx context.Context, ids []uuid.UUID) (
 	}
 	unique := dedupUUID(ids)
 	var skus []model.SKU
-	if err := config.GetDBConnection().WithContext(ctx).Select("id", "name").Where("id IN ?", unique).Find(&skus).Error; err != nil {
+	if err := config.GetDBConnection().WithContext(ctx).Select("id", "name").Where("id IN ? AND deleted_at IS NULL", unique).Find(&skus).Error; err != nil {
 		return res, err
 	}
 	for _, ssku := range skus {
@@ -948,7 +1013,7 @@ func (s *superadminService) loadSKUDetails(ctx context.Context, ids []uuid.UUID)
 	}
 	unique := dedupUUID(ids)
 	var skus []model.SKU
-	if err := config.GetDBConnection().WithContext(ctx).Select("id", "sku_code", "name", "category", "unit").Where("id IN ?", unique).Find(&skus).Error; err != nil {
+	if err := config.GetDBConnection().WithContext(ctx).Select("id", "sku_code", "name", "category", "unit").Where("id IN ? AND deleted_at IS NULL", unique).Find(&skus).Error; err != nil {
 		return res, err
 	}
 	for _, ssku := range skus {

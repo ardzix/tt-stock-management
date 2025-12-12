@@ -165,10 +165,10 @@ func (r *facilitySKURepository) FindByID(ctx context.Context, id uuid.UUID, comp
 		UpdatedAt:         row.UpdatedAt,
 	}
 
-	// Manually load SKU if needed
+	// Manually load SKU if needed (only if not deleted)
 	if fs.SkuId != uuid.Nil {
 		var sku model.SKU
-		if err := r.db.WithContext(ctx).Where("id = ?", fs.SkuId).First(&sku).Error; err == nil {
+		if err := r.db.WithContext(ctx).Where("id = ? AND deleted_at IS NULL", fs.SkuId).First(&sku).Error; err == nil {
 			fs.SKU = &sku
 		}
 	}
@@ -248,10 +248,10 @@ func (r *facilitySKURepository) FindByFacilityAndSKU(ctx context.Context, facili
 		UpdatedAt:          row.UpdatedAt,
 	}
 
-	// Manually load SKU if needed
+	// Manually load SKU if needed (only if not deleted)
 	if fs.SkuId != uuid.Nil {
 		var sku model.SKU
-		if err := r.db.WithContext(ctx).Where("id = ?", fs.SkuId).First(&sku).Error; err == nil {
+		if err := r.db.WithContext(ctx).Where("id = ? AND deleted_at IS NULL", fs.SkuId).First(&sku).Error; err == nil {
 			fs.SKU = &sku
 		}
 	}
@@ -349,10 +349,10 @@ func (r *facilitySKURepository) ListByFacility(ctx context.Context, facilityID, 
 			CreatedAt:         row.CreatedAt,
 			UpdatedAt:         row.UpdatedAt,
 		}
-		// Manually load SKU if needed
+		// Manually load SKU if needed (only if not deleted)
 		if fs.SkuId != uuid.Nil {
 			var sku model.SKU
-			if err := r.db.WithContext(ctx).Where("id = ?", fs.SkuId).First(&sku).Error; err == nil {
+			if err := r.db.WithContext(ctx).Where("id = ? AND deleted_at IS NULL", fs.SkuId).First(&sku).Error; err == nil {
 				fs.SKU = &sku
 			}
 		}

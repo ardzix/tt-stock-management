@@ -2,10 +2,13 @@ package superadmin
 
 import (
 	"StockManagementServer/pkg/helper"
+	"fmt"
+	"time"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
+	"github.com/xuri/excelize/v2"
 )
 
 type SuperadminHandler struct {
@@ -204,7 +207,7 @@ func (h *SuperadminHandler) DeleteUser(c *fiber.Ctx) error {
 // @Tags Superadmin
 // @Produce json
 // @Security BearerAuth
-// @Param search query string false "Search by company name"
+// @Param search query string false "Search by company name or PIC name"
 // @Param page query int false "Page number" default(1)
 // @Param limit query int false "Items per page" default(10)
 // @Success 200 {object} helper.Response{data=ListCompaniesResponse}
@@ -466,6 +469,7 @@ func (h *SuperadminHandler) GetDashboard(c *fiber.Ctx) error {
 // @Security BearerAuth
 // @Param company_id query string false "Filter by company ID" format(uuid)
 // @Param search query string false "Search by name/code"
+// @Param status query string false "Filter by status (active/inactive)"
 // @Param page query int false "Page number" default(1)
 // @Param limit query int false "Items per page" default(20)
 // @Success 200 {object} helper.Response{data=ListFacilitiesResponse}
@@ -595,5 +599,103 @@ func (h *SuperadminHandler) ListStockOnHand(c *fiber.Ctx) error {
 	}
 
 	return helper.SendSuccess(c, fiber.StatusOK, "Stock on hand retrieved successfully", result)
+}
+
+// DownloadStockOnHand godoc
+// @Summary Download stock on hand as Excel (Superadmin only)
+// @Description Download stock on hand as Excel file with the same filters as list endpoint
+// @Tags Superadmin
+// @Produce application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+// @Security BearerAuth
+// @Param company_id query string false "Filter by company ID" format(uuid)
+// @Param facility_id query string false "Filter by facility ID" format(uuid)
+// @Param sku_id query string false "Filter by SKU ID" format(uuid)
+// @Param page query int false "Page number" default(1)
+// @Param limit query int false "Items per page" default(20)
+// @Success 200 {file} application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+// @Router /api/v1/superadmin/stock-on-hand/download [get]
+func (h *SuperadminHandler) DownloadStockOnHand(c *fiber.Ctx) error {
+	var req ListStockOnHandRequest
+	if err := c.QueryParser(&req); err != nil {
+		return helper.SendBadRequest(c, "Invalid query parameters")
+	}
+
+	// Set limit to a large number to get all data for export
+	req.Limit = 10000
+	req.Page = 1
+
+	result, err := h.service.ListStockOnHand(c.Context(), &req)
+	if err != nil {
+		return helper.SendInternalServerError(c, err.Error())
+	}
+
+	// Create Excel file
+	f := excelize.NewFile()
+	defer func() {
+		if err := f.Close(); err != nil {
+			fmt.Printf("Error closing Excel file: %v\n", err)
+		}
+	}()
+
+	sheetName := "Stock On Hand"
+	index, err := f.NewSheet(sheetName)
+	if err != nil {
+		return helper.SendInternalServerError(c, "Failed to create Excel sheet")
+	}
+	f.SetActiveSheet(index)
+	f.DeleteSheet("Sheet1")
+
+	// Set headers
+	headers := []string{"Company", "Facility", "SKU Code", "SKU Name", "Category", "Unit", "On Hand Qty", "Min Stock", "Max Stock", "Status", "Last Movement", "Updated At"}
+	for i, header := range headers {
+		cell := fmt.Sprintf("%c1", 'A'+i)
+		f.SetCellValue(sheetName, cell, header)
+	}
+
+	// Style header row
+	headerStyle, err := f.NewStyle(&excelize.Style{
+		Font: &excelize.Font{Bold: true},
+		Fill: excelize.Fill{Type: "pattern", Color: []string{"#E0E0E0"}, Pattern: 1},
+	})
+	if err == nil {
+		f.SetCellStyle(sheetName, "A1", fmt.Sprintf("%c1", 'A'+len(headers)-1), headerStyle)
+	}
+
+	// Write data
+	for i, item := range result.Data {
+		row := i + 2
+		f.SetCellValue(sheetName, fmt.Sprintf("A%d", row), item.Company.Name)
+		f.SetCellValue(sheetName, fmt.Sprintf("B%d", row), item.Facility.Name)
+		f.SetCellValue(sheetName, fmt.Sprintf("C%d", row), item.SKU.SKUCode)
+		f.SetCellValue(sheetName, fmt.Sprintf("D%d", row), item.SKU.SKUName)
+		f.SetCellValue(sheetName, fmt.Sprintf("E%d", row), item.SKU.Category)
+		f.SetCellValue(sheetName, fmt.Sprintf("F%d", row), item.SKU.Unit)
+		f.SetCellValue(sheetName, fmt.Sprintf("G%d", row), item.OnHandQty)
+		f.SetCellValue(sheetName, fmt.Sprintf("H%d", row), item.MinStock)
+		f.SetCellValue(sheetName, fmt.Sprintf("I%d", row), item.MaxStock)
+		f.SetCellValue(sheetName, fmt.Sprintf("J%d", row), item.Status)
+		if item.LastMovement != nil {
+			f.SetCellValue(sheetName, fmt.Sprintf("K%d", row), item.LastMovement.Format("2006-01-02 15:04:05"))
+		}
+		f.SetCellValue(sheetName, fmt.Sprintf("L%d", row), item.UpdatedAt.Format("2006-01-02 15:04:05"))
+	}
+
+	// Auto-fit columns
+	for i := 0; i < len(headers); i++ {
+		col := string(rune('A' + i))
+		f.SetColWidth(sheetName, col, col, 15)
+	}
+
+	// Set response headers
+	c.Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	filename := fmt.Sprintf("stock_on_hand_%s.xlsx", time.Now().Format("20060102_150405"))
+	c.Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s", filename))
+
+	// Write Excel file to response
+	if err := f.Write(c.Response().BodyWriter()); err != nil {
+		return helper.SendInternalServerError(c, "Failed to write Excel file")
+	}
+
+	return nil
 }
 

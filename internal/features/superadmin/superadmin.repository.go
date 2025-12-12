@@ -77,7 +77,26 @@ func (r *superadminRepository) CreateUser(ctx context.Context, user *model.User)
 }
 
 func (r *superadminRepository) UpdateUser(ctx context.Context, user *model.User) error {
-	return r.db.WithContext(ctx).Save(user).Error
+	// Only update essential fields to avoid foreign key constraint violations
+	// RoleID and CompanyID are deprecated, managed by user_companies table
+	// Password will only be updated if it's not empty (hashed password)
+	updates := map[string]interface{}{
+		"email":         user.Email,
+		"first_name":    user.FirstName,
+		"last_name":     user.LastName,
+		"is_superadmin": user.IsSuperadmin,
+		"updated_at":    time.Now(),
+	}
+	
+	// Only update password if it's provided (non-empty, meaning it's been hashed)
+	if user.Password != "" {
+		updates["password"] = user.Password
+	}
+	
+	return r.db.WithContext(ctx).
+		Model(user).
+		Omit("role_id", "company_id", "id", "created_at", "deleted_at"). // Explicitly omit deprecated fields and protected fields
+		Updates(updates).Error
 }
 
 func (r *superadminRepository) DeleteUser(ctx context.Context, id uuid.UUID) error {
@@ -93,7 +112,8 @@ func (r *superadminRepository) ListAllCompanies(ctx context.Context, req *ListCo
 
 	if req.Search != "" {
 		searchPattern := "%" + req.Search + "%"
-		query = query.Where("name ILIKE ?", searchPattern)
+		// Search by company name OR PIC name
+		query = query.Where("name ILIKE ? OR pic_name ILIKE ?", searchPattern, searchPattern)
 	}
 
 	if err := query.Count(&total).Error; err != nil {
@@ -295,6 +315,9 @@ func (r *superadminRepository) ListFacilities(ctx context.Context, filter *ListF
 		like := "%" + filter.Search + "%"
 		query = query.Where("name ILIKE ? OR code ILIKE ?", like, like)
 	}
+	if filter.Status != "" {
+		query = query.Where("status = ?", filter.Status)
+	}
 
 	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, err
@@ -416,7 +439,8 @@ func (r *superadminRepository) ListTransactions(ctx context.Context, filter *Lis
 	}
 	offset := (page - 1) * limit
 
-	err := query.Preload("Lines").
+	err := query.Preload("Lines.SKU").
+		Preload("Lines.Facility").
 		Order("trx_date DESC, created_at DESC").
 		Limit(limit).
 		Offset(offset).
@@ -479,7 +503,7 @@ func (r *superadminRepository) ListStockOnHand(ctx context.Context, filter *List
 					AND stl.sku_id = stock_balances.sku_id
 			) as last_movement
 		`).
-		Joins("JOIN skus ON skus.id = stock_balances.sku_id").
+		Joins("JOIN skus ON skus.id = stock_balances.sku_id AND skus.deleted_at IS NULL").
 		Joins("LEFT JOIN facility_skus ON facility_skus.facility_id = stock_balances.facility_id AND facility_skus.sku_id = stock_balances.sku_id AND facility_skus.deleted_at IS NULL")
 
 	if filter.CompanyID != nil {

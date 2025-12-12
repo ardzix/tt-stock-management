@@ -99,6 +99,7 @@ type SuperadminService interface {
 type ListFacilitiesFilter struct {
 	CompanyID *uuid.UUID
 	Search    string
+	Status    string
 	Page      int
 	Limit     int
 }

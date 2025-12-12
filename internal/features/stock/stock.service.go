@@ -109,11 +109,11 @@ func (s *stockService) handleAdjustTransaction(ctx context.Context, companyID, u
 		// Get UOM from request, or fallback to SKU.Unit if not provided
 		uom := lineReq.UOM
 		if uom == "" {
-			// Load SKU if not already loaded
+			// Load SKU if not already loaded (only if not deleted)
 			if facilitySKU.SKU == nil {
 				var sku model.SKU
 				db := config.GetDBConnection()
-				if err := db.WithContext(ctx).Where("id = ?", skuID).First(&sku).Error; err != nil {
+				if err := db.WithContext(ctx).Where("id = ? AND deleted_at IS NULL", skuID).First(&sku).Error; err != nil {
 					tx.Rollback()
 					return nil, fmt.Errorf("failed to load SKU for UOM: %w", err)
 				}
@@ -435,11 +435,11 @@ func (s *stockService) CreateTransaction(ctx context.Context, companyID, userID 
 		// Get UOM from request, or fallback to SKU.Unit if not provided
 		uom := lineReq.UOM
 		if uom == "" {
-			// Load SKU if not already loaded
+			// Load SKU if not already loaded (only if not deleted)
 			if facilitySKU.SKU == nil {
 				var sku model.SKU
 				db := config.GetDBConnection()
-				if err := db.WithContext(ctx).Where("id = ?", skuID).First(&sku).Error; err != nil {
+				if err := db.WithContext(ctx).Where("id = ? AND deleted_at IS NULL", skuID).First(&sku).Error; err != nil {
 					tx.Rollback()
 					return nil, fmt.Errorf("failed to load SKU for UOM: %w", err)
 				}
