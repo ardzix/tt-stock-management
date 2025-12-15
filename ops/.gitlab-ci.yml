@@ -127,11 +127,9 @@ pre-production:
   script:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
     - echo "$ENV_RELEASE" > "$(pwd)/.env"
-    #- echo "$FIREBASE_ADMIN_SDK" > "$(pwd)/storage/firebase-admin-sdk.json"
     - echo "$NOTIFIER" > "$(pwd)/notifier.sh"
     - echo "$DOCKER_COMPOSE_NGINX" | base64 --decode > "$(pwd)/docker-compose.yml"
     - docker compose pull application && docker compose up -d --force-recreate
-    - docker compose ps -q application | xargs -ICID docker exec CID php artisan optimize
     - docker image prune -f
     - bash notifier.sh
   tags:
@@ -206,7 +204,7 @@ pre-production-migration:
     GIT_STRATEGY: none
     ENVI: pre-production
   script:
-    - docker compose exec -T --user root application php artisan migrate --force
+    - docker compose exec -T --user root application go run . db migrate
   tags:
     - preprod-gcp
   only:
