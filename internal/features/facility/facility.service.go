@@ -119,14 +119,5 @@ func (s *facilityService) Delete(ctx context.Context, id uuid.UUID, companyID uu
 	if facility == nil {
 		return errors.New("facility not found")
 	}
-
-	hasStock, err := s.repo.HasStock(ctx, id, companyID)
-	if err != nil {
-		return err
-	}
-	if hasStock {
-		return errors.New("cannot delete facility with existing stock")
-	}
-
 	return s.repo.Delete(ctx, id, companyID)
 }

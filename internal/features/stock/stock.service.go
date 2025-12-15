@@ -597,24 +597,36 @@ func parseBeforeAfterFromNote(note string) (*float64, *float64) {
 }
 
 func (s *stockService) ListAdjustments(ctx context.Context, companyID uuid.UUID, req *ListStockAdjustmentRequest) (*ListStockAdjustmentResponse, error) {
-	// Validate and load facility_sku
-	facilitySKUID, err := uuid.Parse(req.FacilitySKUID)
-	if err != nil {
-		return nil, fmt.Errorf("invalid facility_sku_id")
+	var facilityID uuid.UUID
+	var skuID uuid.UUID
+	var facilitySKUID uuid.UUID
+
+	// Optional filter by facility_sku_id
+	if req.FacilitySKUID != "" {
+		parsed, err := uuid.Parse(req.FacilitySKUID)
+		if err != nil {
+			return nil, fmt.Errorf("invalid facility_sku_id")
+		}
+		facilitySKUID = parsed
+
+		// For company-level calls (companyID != uuid.Nil), ensure the facility_sku belongs to this company
+		if companyID != uuid.Nil {
+			facilitySKU, err := s.facilitySKURepo.FindByID(ctx, facilitySKUID, companyID)
+			if err != nil {
+				return nil, err
+			}
+			if facilitySKU == nil {
+				return nil, fmt.Errorf("facility_sku not found")
+			}
+			if facilitySKU.CompanyID != companyID {
+				return nil, fmt.Errorf("facility_sku does not belong to your active company")
+			}
+			facilityID = facilitySKU.FacilityID
+			skuID = facilitySKU.SkuId
+		}
 	}
 
-	facilitySKU, err := s.facilitySKURepo.FindByID(ctx, facilitySKUID, companyID)
-	if err != nil {
-		return nil, err
-	}
-	if facilitySKU == nil {
-		return nil, fmt.Errorf("facility_sku not found")
-	}
-	if facilitySKU.CompanyID != companyID {
-		return nil, fmt.Errorf("facility_sku does not belong to your active company")
-	}
-
-	rows, total, err := s.repo.ListAdjustments(ctx, companyID, req, facilitySKU.FacilityID, facilitySKU.SkuId, facilitySKUID)
+	rows, total, err := s.repo.ListAdjustments(ctx, companyID, req, facilityID, skuID, facilitySKUID)
 	if err != nil {
 		return nil, err
 	}

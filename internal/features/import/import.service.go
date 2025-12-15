@@ -186,6 +186,7 @@ func (s *importService) ImportSKUAndFacilitySKU(ctx context.Context, companyID, 
 
 // ImportStockAdjustment imports stock adjustments from CSV
 // CSV format: facility_code, sku_code, qty, uom, note, reference_no
+// qty dianggap sebagai stok fisik akhir (physical count), mengikuti logic ADJUST di endpoint transaksi
 func (s *importService) ImportStockAdjustment(ctx context.Context, companyID, userID uuid.UUID, file *multipart.FileHeader) (*ImportResult, error) {
 	// Open the file
 	src, err := file.Open()
@@ -221,24 +222,9 @@ func (s *importService) ImportStockAdjustment(ctx context.Context, companyID, us
 		}
 	}()
 
-	// Generate transaction number
-	trxNo := fmt.Sprintf("ADJ-%d", time.Now().Unix())
-
-	// Create stock transaction
-	stockTransaction := model.StockTransaction{
-		CompanyID:     companyID,
-		TrxNo:         trxNo,
-		TrxType:       model.TrxTypeAdjustIn,
-		TrxDate:       time.Now(),
-		ReferenceNo:   "CSV Import",
-		ReferenceType: "CSV",
-		Note:          "Imported from CSV file",
-		CreatedBy:     userID,
-	}
-	if err := tx.Create(&stockTransaction).Error; err != nil {
-		tx.Rollback()
-		return nil, fmt.Errorf("failed to create stock transaction: %w", err)
-	}
+	// Kumpulkan line ADJUST_IN dan ADJUST_OUT (mirip handleAdjustTransaction)
+	var linesIn []model.StockTransactionLine
+	var linesOut []model.StockTransactionLine
 
 	lineNum := 1
 	for {
@@ -301,32 +287,17 @@ func (s *importService) ImportStockAdjustment(ctx context.Context, companyID, us
 			continue
 		}
 
-		// Create transaction line
-		transactionLine := model.StockTransactionLine{
-			TransactionID: stockTransaction.ID,
-			FacilityID:    facility.ID,
-			SkuId:         sku.ID,
-			Qty:           qty,
-			UOM:           uom,
-			Note:          note,
-		}
-		if err := tx.Create(&transactionLine).Error; err != nil {
-			result.FailedRows++
-			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: failed to create transaction line: %v", lineNum, err))
-			continue
-		}
-
-		// Update stock balance
+		// Update stock balance berbasis physical count (ADJUST)
 		var stockBalance model.StockBalance
 		err = tx.Where("company_id = ? AND facility_id = ? AND sku_id = ?", companyID, facility.ID, sku.ID).First(&stockBalance).Error
 		if err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
-				// Create new stock balance
+				// Create new stock balance, systemQty awal 0
 				stockBalance = model.StockBalance{
 					CompanyID:  companyID,
 					FacilityID: facility.ID,
 					SkuId:      sku.ID,
-					OnHandQty:  qty,
+					OnHandQty:  0,
 				}
 				if err := tx.Create(&stockBalance).Error; err != nil {
 					result.FailedRows++
@@ -338,14 +309,58 @@ func (s *importService) ImportStockAdjustment(ctx context.Context, companyID, us
 				result.Errors = append(result.Errors, fmt.Sprintf("Line %d: failed to query stock balance: %v", lineNum, err))
 				continue
 			}
+		}
+
+		systemQty := stockBalance.OnHandQty
+		physicalQty := qty
+		diff := physicalQty - systemQty
+
+		// Tidak ada perubahan stok
+		if diff == 0 {
+			result.SuccessRows++
+			continue
+		}
+
+		// Note berisi informasi system vs physical (dipakai juga oleh endpoint list adjustment)
+		adjustNote := fmt.Sprintf("System: %.2f, Physical: %.2f. %s", systemQty, physicalQty, note)
+
+		if diff > 0 {
+			// ADJUST_IN
+			line := model.StockTransactionLine{
+				FacilityID: facility.ID,
+				SkuId:      sku.ID,
+				Qty:        diff,
+				UOM:        uom,
+				Note:       adjustNote,
+			}
+			linesIn = append(linesIn, line)
+
+			stockBalance.OnHandQty += diff
 		} else {
-			// Update existing stock balance
-			stockBalance.OnHandQty += qty
-			if err := tx.Save(&stockBalance).Error; err != nil {
+			// ADJUST_OUT
+			absDiff := -diff
+			if stockBalance.OnHandQty < absDiff {
 				result.FailedRows++
-				result.Errors = append(result.Errors, fmt.Sprintf("Line %d: failed to update stock balance: %v", lineNum, err))
+				result.Errors = append(result.Errors, fmt.Sprintf("Line %d: insufficient stock for adjustment: available %.2f, physical %.2f", lineNum, stockBalance.OnHandQty, physicalQty))
 				continue
 			}
+
+			line := model.StockTransactionLine{
+				FacilityID: facility.ID,
+				SkuId:      sku.ID,
+				Qty:        absDiff,
+				UOM:        uom,
+				Note:       adjustNote,
+			}
+			linesOut = append(linesOut, line)
+
+			stockBalance.OnHandQty -= absDiff
+		}
+
+		if err := tx.Save(&stockBalance).Error; err != nil {
+			result.FailedRows++
+			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: failed to update stock balance: %v", lineNum, err))
+			continue
 		}
 
 		result.SuccessRows++
@@ -356,11 +371,74 @@ func (s *importService) ImportStockAdjustment(ctx context.Context, companyID, us
 		return result, errors.New("no rows were successfully imported")
 	}
 
+	// Buat transaksi ADJUST_IN jika ada
+	var trxNoIn, trxNoOut string
+	if len(linesIn) > 0 {
+		trxNoIn = fmt.Sprintf("%s-%s-%d", model.TrxTypeAdjustIn, time.Now().Format("20060102"), time.Now().Unix()%100000)
+		stIn := model.StockTransaction{
+			CompanyID:     companyID,
+			TrxNo:         trxNoIn,
+			TrxType:       model.TrxTypeAdjustIn,
+			TrxDate:       time.Now(),
+			ReferenceNo:   "CSV Import",
+			ReferenceType: "CSV",
+			Note:          "Imported from CSV file (ADJUST_IN)",
+			CreatedBy:     userID,
+		}
+		if err := tx.Create(&stIn).Error; err != nil {
+			tx.Rollback()
+			return nil, fmt.Errorf("failed to create ADJUST_IN transaction: %w", err)
+		}
+
+		for i := range linesIn {
+			linesIn[i].TransactionID = stIn.ID
+		}
+		if err := tx.Create(&linesIn).Error; err != nil {
+			tx.Rollback()
+			return nil, fmt.Errorf("failed to create ADJUST_IN lines: %w", err)
+		}
+	}
+
+	// Buat transaksi ADJUST_OUT jika ada
+	if len(linesOut) > 0 {
+		trxNoOut = fmt.Sprintf("%s-%s-%d", model.TrxTypeAdjustOut, time.Now().Format("20060102"), time.Now().Unix()%100000+1)
+		stOut := model.StockTransaction{
+			CompanyID:     companyID,
+			TrxNo:         trxNoOut,
+			TrxType:       model.TrxTypeAdjustOut,
+			TrxDate:       time.Now(),
+			ReferenceNo:   "CSV Import",
+			ReferenceType: "CSV",
+			Note:          "Imported from CSV file (ADJUST_OUT)",
+			CreatedBy:     userID,
+		}
+		if err := tx.Create(&stOut).Error; err != nil {
+			tx.Rollback()
+			return nil, fmt.Errorf("failed to create ADJUST_OUT transaction: %w", err)
+		}
+
+		for i := range linesOut {
+			linesOut[i].TransactionID = stOut.ID
+		}
+		if err := tx.Create(&linesOut).Error; err != nil {
+			tx.Rollback()
+			return nil, fmt.Errorf("failed to create ADJUST_OUT lines: %w", err)
+		}
+	}
+
 	if err := tx.Commit().Error; err != nil {
 		return nil, fmt.Errorf("failed to commit transaction: %w", err)
 	}
 
-	result.SuccessDetail = fmt.Sprintf("Successfully imported %d rows out of %d total rows. Transaction No: %s", result.SuccessRows, result.TotalRows, trxNo)
+	// Build success detail
+	detail := fmt.Sprintf("Successfully imported %d rows out of %d total rows.", result.SuccessRows, result.TotalRows)
+	if trxNoIn != "" {
+		detail += fmt.Sprintf(" ADJUST_IN Transaction No: %s.", trxNoIn)
+	}
+	if trxNoOut != "" {
+		detail += fmt.Sprintf(" ADJUST_OUT Transaction No: %s.", trxNoOut)
+	}
+	result.SuccessDetail = detail
 
 	return result, nil
 }

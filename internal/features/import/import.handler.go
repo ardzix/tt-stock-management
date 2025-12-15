@@ -2,6 +2,8 @@ package importdata
 
 import (
 	"StockManagementServer/pkg/helper"
+	"path/filepath"
+	"strings"
 
 	"github.com/gofiber/fiber/v2"
 )
@@ -43,9 +45,10 @@ func (h *ImportHandler) ImportSKUAndFacilitySKU(c *fiber.Ctx) error {
 		return helper.SendBadRequest(c, "File is required")
 	}
 
-	// Validate file type
-	if file.Header.Get("Content-Type") != "text/csv" && file.Header.Get("Content-Type") != "application/vnd.ms-excel" {
-		return helper.SendBadRequest(c, "File must be a CSV file")
+	// Validate file type by extension (more reliable across browsers)
+	ext := strings.ToLower(filepath.Ext(file.Filename))
+	if ext != ".csv" {
+		return helper.SendBadRequest(c, "File must be a CSV file with .csv extension")
 	}
 
 	result, err := h.service.ImportSKUAndFacilitySKU(c.Context(), companyID, userID, file)
@@ -85,9 +88,10 @@ func (h *ImportHandler) ImportStockAdjustment(c *fiber.Ctx) error {
 		return helper.SendBadRequest(c, "File is required")
 	}
 
-	// Validate file type
-	if file.Header.Get("Content-Type") != "text/csv" && file.Header.Get("Content-Type") != "application/vnd.ms-excel" {
-		return helper.SendBadRequest(c, "File must be a CSV file")
+	// Validate file type by extension (more reliable across browsers)
+	ext := strings.ToLower(filepath.Ext(file.Filename))
+	if ext != ".csv" {
+		return helper.SendBadRequest(c, "File must be a CSV file with .csv extension")
 	}
 
 	result, err := h.service.ImportStockAdjustment(c.Context(), companyID, userID, file)

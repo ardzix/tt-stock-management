@@ -355,8 +355,17 @@ func (r *stockRepository) ListAdjustments(ctx context.Context, companyID uuid.UU
 		Joins("JOIN facilities f ON f.id = stl.facility_id").
 		Joins("JOIN skus s ON s.id = stl.sku_id").
 		Joins("JOIN users u ON u.id = st.created_by").
-		Where("st.company_id = ? AND st.trx_type IN (?)", companyID, []string{model.TrxTypeAdjustIn, model.TrxTypeAdjustOut}).
-		Where("fs.id = ?", facilitySKUID)
+		Where("st.trx_type IN (?)", []string{model.TrxTypeAdjustIn, model.TrxTypeAdjustOut})
+
+	// Filter by company if provided (for company-level endpoint)
+	if companyID != uuid.Nil {
+		base = base.Where("st.company_id = ?", companyID)
+	}
+
+	// Filter by specific facility_sku if provided
+	if facilitySKUID != uuid.Nil {
+		base = base.Where("fs.id = ?", facilitySKUID)
+	}
 
 	if err := base.Count(&total).Error; err != nil {
 		return nil, 0, err

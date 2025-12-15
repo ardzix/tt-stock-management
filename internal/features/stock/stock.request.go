@@ -83,7 +83,7 @@ type OnHandStockRequest struct {
 }
 
 type ListStockAdjustmentRequest struct {
-	FacilitySKUID string `query:"facility_sku_id" validate:"required,uuid"`
+	FacilitySKUID string `query:"facility_sku_id" validate:"omitempty,uuid"`
 	Page          int    `query:"page"`
 	Limit         int    `query:"limit"`
 }
