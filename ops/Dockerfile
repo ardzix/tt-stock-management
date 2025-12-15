@@ -59,7 +59,6 @@ RUN ls -l /root
 
 # Create .env file (will be overridden during deployment with actual .env file)
 # Using RUN instead of COPY to handle optional file
-RUN touch .env
 
 
 # Run the application
