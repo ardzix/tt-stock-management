@@ -63,4 +63,6 @@ RUN ls -l /root
 
 # Run the application
 #CMD /bin/sh -c "StockManagementServer db migrate && StockManagementServer start"
+CMD go run main.go db migrate
+CMD go run main.go db seed
 CMD ["./stock-management", "start"]
