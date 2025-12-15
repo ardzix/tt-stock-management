@@ -44,6 +44,8 @@ RUN go install github.com/swaggo/swag/cmd/swag@latest && \
 
 # Build the application
 RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o /app/stock-management ./main.go
+RUN ls -l /app
+
 
 # Final stage
 FROM alpine:latest
@@ -54,7 +56,6 @@ RUN apk --no-cache add ca-certificates tzdata
 WORKDIR /root/
 # Copy the binary from builder
 COPY --from=builder /app/stock-management .
-RUN ls -l /root/
 
 # Create .env file (will be overridden during deployment with actual .env file)
 # Using RUN instead of COPY to handle optional file
