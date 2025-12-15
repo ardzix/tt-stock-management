@@ -2074,6 +2074,78 @@
                 }
             }
         },
+        "/api/v1/stock/adjustments": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Get adjustment transactions (ADJUST_IN/ADJUST_OUT) for a specific facility_sku, including before/after stock if available in notes",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Stock Transaction"
+                ],
+                "summary": "List stock adjustments by facility_sku",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Facility SKU ID",
+                        "name": "facility_sku_id",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "default": 1,
+                        "description": "Page number",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 10,
+                        "description": "Items per page",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/stock.ListStockAdjustmentResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/stock/on-hand": {
             "get": {
                 "security": [
@@ -3201,6 +3273,78 @@
                         "description": "OK",
                         "schema": {
                             "type": "file"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/superadmin/stock/adjustments": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Show adjustment transactions (ADJUST_IN/ADJUST_OUT) for a specific facility_sku, including before/after stock if present in notes",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Superadmin"
+                ],
+                "summary": "List stock adjustments by facility_sku (Superadmin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Facility SKU ID",
+                        "name": "facility_sku_id",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "default": 1,
+                        "description": "Page number",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 10,
+                        "description": "Items per page",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/stock.ListStockAdjustmentResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
                         }
                     }
                 }
@@ -5691,6 +5835,45 @@
                 }
             }
         },
+        "stock.AdjustmentFacility": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "stock.AdjustmentFacilitySKU": {
+            "type": "object",
+            "properties": {
+                "facility_sku_id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "sku_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "stock.AdjustmentUser": {
+            "type": "object",
+            "properties": {
+                "email": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
         "stock.CreateStockTransactionRequest": {
             "type": "object",
             "required": [
@@ -5758,6 +5941,29 @@
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/stock.OnHandStockResponse"
+                    }
+                },
+                "limit": {
+                    "type": "integer"
+                },
+                "page": {
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
+                },
+                "total_pages": {
+                    "type": "integer"
+                }
+            }
+        },
+        "stock.ListStockAdjustmentResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/stock.StockAdjustmentItem"
                     }
                 },
                 "limit": {
@@ -5855,6 +6061,41 @@
                 },
                 "warehouse": {
                     "description": "facility_name (deprecated, use facility_name)",
+                    "type": "string"
+                }
+            }
+        },
+        "stock.StockAdjustmentItem": {
+            "type": "object",
+            "properties": {
+                "adjustment": {
+                    "type": "number"
+                },
+                "created_by": {
+                    "$ref": "#/definitions/stock.AdjustmentUser"
+                },
+                "facility": {
+                    "$ref": "#/definitions/stock.AdjustmentFacility"
+                },
+                "facility_sku": {
+                    "$ref": "#/definitions/stock.AdjustmentFacilitySKU"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "stock_after": {
+                    "type": "number"
+                },
+                "stock_before": {
+                    "type": "number"
+                },
+                "transaction_id": {
+                    "type": "string"
+                },
+                "trx_date": {
+                    "type": "string"
+                },
+                "trx_type": {
                     "type": "string"
                 }
             }

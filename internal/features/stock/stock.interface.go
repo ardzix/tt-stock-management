@@ -14,6 +14,7 @@ type StockRepository interface {
 	FindByTrxNo(ctx context.Context, trxNo string, companyID uuid.UUID) (*model.StockTransaction, error)
 	FindByIdempotencyKey(ctx context.Context, key string, companyID uuid.UUID) (*model.StockTransaction, error)
 	ListTransactions(ctx context.Context, companyID uuid.UUID, req *ListStockTransactionRequest) ([]model.StockTransaction, int64, error)
+	ListAdjustments(ctx context.Context, companyID uuid.UUID, req *ListStockAdjustmentRequest, facilityID uuid.UUID, skuID uuid.UUID, facilitySKUID uuid.UUID) ([]AdjustmentRow, int64, error)
 
 	GetOrCreateBalance(ctx context.Context, tx *gorm.DB, companyID, facilityID, skuID uuid.UUID) (*model.StockBalance, error)
 	UpdateBalance(ctx context.Context, tx *gorm.DB, balance *model.StockBalance) error
@@ -27,4 +28,5 @@ type StockService interface {
 	GetTransactionByID(ctx context.Context, id uuid.UUID, companyID uuid.UUID) (*StockTransactionResponse, error)
 	ListTransactions(ctx context.Context, companyID uuid.UUID, req *ListStockTransactionRequest) (*ListStockTransactionResponse, error)
 	ListOnHandStock(ctx context.Context, companyID uuid.UUID, req *OnHandStockRequest) (*ListOnHandStockResponse, error)
+	ListAdjustments(ctx context.Context, companyID uuid.UUID, req *ListStockAdjustmentRequest) (*ListStockAdjustmentResponse, error)
 }

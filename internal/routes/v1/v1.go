@@ -65,13 +65,19 @@ func RouteV1(r fiber.Router) {
 
 	// Get DB connection for repositories
 	db := config.GetDBConnection()
+	// Shared repos/services
+	facilitySKURepo := facility_sku.NewFacilitySKURepository(db)
+	vehicleRepo := vehicle.NewVehicleRepository(db)
+	stockRepo := stock.NewStockRepository(db)
+	stockService := stock.NewStockService(stockRepo, facilitySKURepo, vehicleRepo)
+	stockHandler := stock.NewStockHandler(stockService)
 
 	// Superadmin routes - require both AuthMiddleware and SuperadminMiddleware
 	// IMPORTANT: Register superadmin routes BEFORE company routes to avoid route conflicts
 	superadminRoute := authRoute.Group("/superadmin", middleware.SuperadminMiddleware)
 	superadminRepo := superadmin.NewSuperadminRepository(db)
 	superadminService := superadmin.NewSuperadminService(superadminRepo)
-	superadminHandler := superadmin.NewSuperadminHandler(superadminService)
+	superadminHandler := superadmin.NewSuperadminHandler(superadminService, stockService)
 
 	// User management
 	superadminRoute.Get("/users", superadminHandler.ListUsers)
@@ -102,6 +108,7 @@ func RouteV1(r fiber.Router) {
 	superadminRoute.Get("/transactions", superadminHandler.ListTransactions)
 	superadminRoute.Get("/stock-on-hand", superadminHandler.ListStockOnHand)
 	superadminRoute.Get("/stock-on-hand/download", superadminHandler.DownloadStockOnHand)
+	superadminRoute.Get("/stock/adjustments", superadminHandler.ListStockAdjustments)
 
 	// Company routes - require CompanyRoleMiddleware
 	companyRoute := authRoute.Group("", middleware.CompanyRoleMiddleware)
@@ -149,7 +156,6 @@ func RouteV1(r fiber.Router) {
 	companyRoute.Delete("/facilities/:id", facilityHandler.Delete)
 
 	// Facility SKU routes
-	facilitySKURepo := facility_sku.NewFacilitySKURepository(db)
 	facilitySKUService := facility_sku.NewFacilitySKUService(facilitySKURepo)
 	facilitySKUHandler := facility_sku.NewFacilitySKUHandler(facilitySKUService)
 	companyRoute.Get("/facilities/:facility_id/skus", facilitySKUHandler.ListByFacility)
@@ -158,7 +164,6 @@ func RouteV1(r fiber.Router) {
 	companyRoute.Delete("/facilities/:facility_id/skus/:sku_id", facilitySKUHandler.UnassignSKU)
 
 	// Vehicle routes
-	vehicleRepo := vehicle.NewVehicleRepository(db)
 	vehicleService := vehicle.NewVehicleService(vehicleRepo)
 	vehicleHandler := vehicle.NewVehicleHandler(vehicleService)
 	companyRoute.Get("/vehicles", vehicleHandler.ListVehicles)
@@ -169,14 +174,12 @@ func RouteV1(r fiber.Router) {
 	companyRoute.Get("/facilities/:facility_id/vehicles", vehicleHandler.ListVehiclesByFacility)
 
 	// Stock Transaction routes
-	stockRepo := stock.NewStockRepository(db)
-	stockService := stock.NewStockService(stockRepo, facilitySKURepo, vehicleRepo)
-	stockHandler := stock.NewStockHandler(stockService)
 	companyRoute.Get("/stock/transactions", stockHandler.ListTransactions)
 	companyRoute.Get("/stock/transactions/:id", stockHandler.GetTransactionByID)
 	companyRoute.Post("/stock/transactions", stockHandler.CreateTransaction)
 	companyRoute.Get("/stock/on-hand", stockHandler.ListOnHandStock)
 	companyRoute.Get("/stock/on-hand/download", stockHandler.DownloadOnHandStock)
+	companyRoute.Get("/stock/adjustments", stockHandler.ListAdjustments)
 
 	// Dashboard routes
 	dashboardRepo := dashboard.NewDashboardRepository(db)

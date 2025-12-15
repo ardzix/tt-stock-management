@@ -596,6 +596,31 @@ definitions:
     - status
     - unit
     type: object
+  stock.AdjustmentFacility:
+    properties:
+      id:
+        type: string
+      name:
+        type: string
+    type: object
+  stock.AdjustmentFacilitySKU:
+    properties:
+      facility_sku_id:
+        type: string
+      name:
+        type: string
+      sku_id:
+        type: string
+    type: object
+  stock.AdjustmentUser:
+    properties:
+      email:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+    type: object
   stock.CreateStockTransactionRequest:
     properties:
       endpoint:
@@ -645,6 +670,21 @@ definitions:
       data:
         items:
           $ref: '#/definitions/stock.OnHandStockResponse'
+        type: array
+      limit:
+        type: integer
+      page:
+        type: integer
+      total:
+        type: integer
+      total_pages:
+        type: integer
+    type: object
+  stock.ListStockAdjustmentResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/stock.StockAdjustmentItem'
         type: array
       limit:
         type: integer
@@ -711,6 +751,29 @@ definitions:
         type: string
       warehouse:
         description: facility_name (deprecated, use facility_name)
+        type: string
+    type: object
+  stock.StockAdjustmentItem:
+    properties:
+      adjustment:
+        type: number
+      created_by:
+        $ref: '#/definitions/stock.AdjustmentUser'
+      facility:
+        $ref: '#/definitions/stock.AdjustmentFacility'
+      facility_sku:
+        $ref: '#/definitions/stock.AdjustmentFacilitySKU'
+      note:
+        type: string
+      stock_after:
+        type: number
+      stock_before:
+        type: number
+      transaction_id:
+        type: string
+      trx_date:
+        type: string
+      trx_type:
         type: string
     type: object
   stock.StockLineRequest:
@@ -2833,6 +2896,51 @@ paths:
       summary: Update an SKU
       tags:
       - SKU
+  /api/v1/stock/adjustments:
+    get:
+      description: Get adjustment transactions (ADJUST_IN/ADJUST_OUT) for a specific
+        facility_sku, including before/after stock if available in notes
+      parameters:
+      - description: Facility SKU ID
+        in: query
+        name: facility_sku_id
+        required: true
+        type: string
+      - default: 1
+        description: Page number
+        in: query
+        name: page
+        type: integer
+      - default: 10
+        description: Items per page
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/stock.ListStockAdjustmentResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: List stock adjustments by facility_sku
+      tags:
+      - Stock Transaction
   /api/v1/stock/on-hand:
     get:
       description: Get current stock balance across facilities with detailed information
@@ -3533,6 +3641,51 @@ paths:
       security:
       - BearerAuth: []
       summary: Download stock on hand as Excel (Superadmin only)
+      tags:
+      - Superadmin
+  /api/v1/superadmin/stock/adjustments:
+    get:
+      description: Show adjustment transactions (ADJUST_IN/ADJUST_OUT) for a specific
+        facility_sku, including before/after stock if present in notes
+      parameters:
+      - description: Facility SKU ID
+        in: query
+        name: facility_sku_id
+        required: true
+        type: string
+      - default: 1
+        description: Page number
+        in: query
+        name: page
+        type: integer
+      - default: 10
+        description: Items per page
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/stock.ListStockAdjustmentResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: List stock adjustments by facility_sku (Superadmin)
       tags:
       - Superadmin
   /api/v1/superadmin/transactions:

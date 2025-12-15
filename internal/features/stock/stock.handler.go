@@ -3,6 +3,7 @@ package stock
 import (
 	"StockManagementServer/pkg/helper"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/go-playground/validator/v10"
@@ -284,4 +285,46 @@ func (h *StockHandler) DownloadOnHandStock(c *fiber.Ctx) error {
 	}
 
 	return nil
+}
+
+// ListAdjustments godoc
+// @Summary List stock adjustments by facility_sku
+// @Description Get adjustment transactions (ADJUST_IN/ADJUST_OUT) for a specific facility_sku, including before/after stock if available in notes
+// @Tags Stock Transaction
+// @Produce json
+// @Param facility_sku_id query string true "Facility SKU ID"
+// @Param page query int false "Page number" default(1)
+// @Param limit query int false "Items per page" default(10)
+// @Success 200 {object} helper.Response{data=ListStockAdjustmentResponse}
+// @Failure 400 {object} helper.Response
+// @Failure 500 {object} helper.Response
+// @Security BearerAuth
+// @Router /api/v1/stock/adjustments [get]
+func (h *StockHandler) ListAdjustments(c *fiber.Ctx) error {
+	companyID, err := helper.GetCompanyIDFromFiberContext(c)
+	if err != nil {
+		return helper.SendUnauthorized(c, "Unauthorized")
+	}
+
+	var req ListStockAdjustmentRequest
+	if err := c.QueryParser(&req); err != nil {
+		return helper.SendBadRequest(c, "Invalid query parameters")
+	}
+
+	if req.Page < 1 {
+		req.Page = 1
+	}
+	if req.Limit < 1 {
+		req.Limit = 10
+	}
+
+	result, err := h.service.ListAdjustments(c.Context(), companyID, &req)
+	if err != nil {
+		if strings.Contains(err.Error(), "invalid facility_sku_id") || strings.Contains(err.Error(), "facility_sku") {
+			return helper.SendBadRequest(c, err.Error())
+		}
+		return helper.SendInternalServerError(c, err.Error())
+	}
+
+	return helper.SendSuccess(c, fiber.StatusOK, "Adjustments retrieved successfully", result)
 }

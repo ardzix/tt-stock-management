@@ -133,3 +133,41 @@ type ListOnHandStockResponse struct {
 	Limit      int                   `json:"limit"`
 	TotalPages int                   `json:"total_pages"`
 }
+
+type AdjustmentFacility struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+}
+
+type AdjustmentFacilitySKU struct {
+	ID     uuid.UUID `json:"facility_sku_id"`
+	SKUID  uuid.UUID `json:"sku_id"`
+	SKUName string   `json:"name"`
+}
+
+type AdjustmentUser struct {
+	ID    uuid.UUID `json:"id"`
+	Email string    `json:"email"`
+	Name  string    `json:"name"`
+}
+
+type StockAdjustmentItem struct {
+	TransactionID uuid.UUID             `json:"transaction_id"`
+	TrxType       string                `json:"trx_type"`
+	TrxDate       time.Time             `json:"trx_date"`
+	Facility      AdjustmentFacility    `json:"facility"`
+	FacilitySKU   AdjustmentFacilitySKU `json:"facility_sku"`
+	StockBefore   *float64              `json:"stock_before,omitempty"`
+	StockAfter    *float64              `json:"stock_after,omitempty"`
+	Adjustment    float64               `json:"adjustment"`
+	Note          string                `json:"note"`
+	CreatedBy     AdjustmentUser        `json:"created_by"`
+}
+
+type ListStockAdjustmentResponse struct {
+	Data       []StockAdjustmentItem `json:"data"`
+	Total      int64                 `json:"total"`
+	Page       int                   `json:"page"`
+	Limit      int                   `json:"limit"`
+	TotalPages int                   `json:"total_pages"`
+}

@@ -1,8 +1,11 @@
 package superadmin
 
 import (
+	"StockManagementServer/internal/config"
+	"StockManagementServer/internal/features/stock"
 	"StockManagementServer/pkg/helper"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/go-playground/validator/v10"
@@ -12,15 +15,72 @@ import (
 )
 
 type SuperadminHandler struct {
-	service  SuperadminService
-	validate *validator.Validate
+	service      SuperadminService
+	stockService stock.StockService
+	validate     *validator.Validate
 }
 
-func NewSuperadminHandler(service SuperadminService) *SuperadminHandler {
+func NewSuperadminHandler(service SuperadminService, stockService stock.StockService) *SuperadminHandler {
 	return &SuperadminHandler{
-		service:  service,
-		validate: validator.New(),
+		service:      service,
+		stockService: stockService,
+		validate:     validator.New(),
 	}
+}
+
+// ListStockAdjustments godoc
+// @Summary List stock adjustments by facility_sku (Superadmin)
+// @Description Show adjustment transactions (ADJUST_IN/ADJUST_OUT) for a specific facility_sku, including before/after stock if present in notes
+// @Tags Superadmin
+// @Produce json
+// @Security BearerAuth
+// @Param facility_sku_id query string true "Facility SKU ID"
+// @Param page query int false "Page number" default(1)
+// @Param limit query int false "Items per page" default(10)
+// @Success 200 {object} helper.Response{data=stock.ListStockAdjustmentResponse}
+// @Failure 400 {object} helper.Response
+// @Failure 500 {object} helper.Response
+// @Router /api/v1/superadmin/stock/adjustments [get]
+func (h *SuperadminHandler) ListStockAdjustments(c *fiber.Ctx) error {
+	var req stock.ListStockAdjustmentRequest
+	if err := c.QueryParser(&req); err != nil {
+		return helper.SendBadRequest(c, "Invalid query parameters")
+	}
+
+	if req.Page < 1 {
+		req.Page = 1
+	}
+	if req.Limit < 1 {
+		req.Limit = 10
+	}
+
+	if err := h.validate.Struct(&req); err != nil {
+		return helper.SendBadRequest(c, helper.FormatValidationError(err))
+	}
+
+	// Resolve company_id from facility_skus table (superadmin bypass company context)
+	db := config.GetDBConnection()
+	var companyIDStr string
+	if err := db.Raw("SELECT company_id FROM facility_skus WHERE id = ? AND deleted_at IS NULL", req.FacilitySKUID).Scan(&companyIDStr).Error; err != nil {
+		return helper.SendInternalServerError(c, fmt.Sprintf("Failed to resolve facility_sku: %v", err))
+	}
+	if companyIDStr == "" {
+		return helper.SendBadRequest(c, "facility_sku not found")
+	}
+	companyID, err := uuid.Parse(companyIDStr)
+	if err != nil {
+		return helper.SendInternalServerError(c, fmt.Sprintf("Failed to parse company_id: %v", err))
+	}
+
+	result, err := h.stockService.ListAdjustments(c.Context(), companyID, &req)
+	if err != nil {
+		if strings.Contains(err.Error(), "facility_sku") || strings.Contains(err.Error(), "invalid facility_sku_id") {
+			return helper.SendBadRequest(c, err.Error())
+		}
+		return helper.SendInternalServerError(c, err.Error())
+	}
+
+	return helper.SendSuccess(c, fiber.StatusOK, "Adjustments retrieved successfully", result)
 }
 
 // User management handlers

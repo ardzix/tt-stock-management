@@ -18,6 +18,25 @@ func NewStockRepository(db *gorm.DB) StockRepository {
 	return &stockRepository{db: db}
 }
 
+// AdjustmentRow is internal DTO for adjustment listing
+type AdjustmentRow struct {
+	TransactionID  uuid.UUID
+	TrxType        string
+	TrxDate        time.Time
+	Qty            float64
+	Note           string
+	FacilityID     uuid.UUID
+	FacilityName   string
+	FacilitySKUID  uuid.UUID
+	SKUID          uuid.UUID
+	SKUName        string
+	UserID         uuid.UUID
+	UserEmail      string
+	UserFirstName  string
+	UserLastName   string
+	CreatedAt      time.Time
+}
+
 func (r *stockRepository) BeginTx(ctx context.Context) *gorm.DB {
 	return r.db.WithContext(ctx).Begin()
 }
@@ -297,4 +316,59 @@ func (r *stockRepository) ListOnHandStock(ctx context.Context, companyID uuid.UU
 	}
 
 	return results, total, nil
+}
+
+func (r *stockRepository) ListAdjustments(ctx context.Context, companyID uuid.UUID, req *ListStockAdjustmentRequest, facilityID uuid.UUID, skuID uuid.UUID, facilitySKUID uuid.UUID) ([]AdjustmentRow, int64, error) {
+	var rows []AdjustmentRow
+	var total int64
+
+	if req.Page < 1 {
+		req.Page = 1
+	}
+	if req.Limit < 1 {
+		req.Limit = 10
+	}
+
+	offset := (req.Page - 1) * req.Limit
+
+	base := r.db.WithContext(ctx).
+		Table("stock_transactions st").
+		Select(`
+			st.id as transaction_id,
+			st.trx_type,
+			st.trx_date,
+			stl.qty,
+			stl.note,
+			stl.facility_id,
+			f.name as facility_name,
+			fs.id as facility_sku_id,
+			stl.sku_id,
+			s.name as sku_name,
+			u.id as user_id,
+			u.email as user_email,
+			u.first_name as user_first_name,
+			u.last_name as user_last_name,
+			st.created_at
+		`).
+		Joins("JOIN stock_transaction_lines stl ON stl.transaction_id = st.id").
+		Joins("JOIN facility_skus fs ON fs.facility_id = stl.facility_id AND fs.sku_id = stl.sku_id AND fs.deleted_at IS NULL").
+		Joins("JOIN facilities f ON f.id = stl.facility_id").
+		Joins("JOIN skus s ON s.id = stl.sku_id").
+		Joins("JOIN users u ON u.id = st.created_by").
+		Where("st.company_id = ? AND st.trx_type IN (?)", companyID, []string{model.TrxTypeAdjustIn, model.TrxTypeAdjustOut}).
+		Where("fs.id = ?", facilitySKUID)
+
+	if err := base.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	if err := base.
+		Order("st.trx_date DESC, st.created_at DESC").
+		Offset(offset).
+		Limit(req.Limit).
+		Scan(&rows).Error; err != nil {
+		return nil, 0, err
+	}
+
+	return rows, total, nil
 }

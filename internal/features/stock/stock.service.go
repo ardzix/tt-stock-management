@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"regexp"
+	"strconv"
 
 	"github.com/google/uuid"
 )
@@ -573,6 +575,94 @@ func (s *stockService) ListOnHandStock(ctx context.Context, companyID uuid.UUID,
 
 	return &ListOnHandStockResponse{
 		Data:       results,
+		Total:      total,
+		Page:       req.Page,
+		Limit:      req.Limit,
+		TotalPages: totalPages,
+	}, nil
+}
+
+func parseBeforeAfterFromNote(note string) (*float64, *float64) {
+	re := regexp.MustCompile(`System:\s*([-+]?\d*\.?\d+)[^0-9]+Physical:\s*([-+]?\d*\.?\d+)`)
+	matches := re.FindStringSubmatch(note)
+	if len(matches) != 3 {
+		return nil, nil
+	}
+	beforeVal, err1 := strconv.ParseFloat(matches[1], 64)
+	afterVal, err2 := strconv.ParseFloat(matches[2], 64)
+	if err1 != nil || err2 != nil {
+		return nil, nil
+	}
+	return &beforeVal, &afterVal
+}
+
+func (s *stockService) ListAdjustments(ctx context.Context, companyID uuid.UUID, req *ListStockAdjustmentRequest) (*ListStockAdjustmentResponse, error) {
+	// Validate and load facility_sku
+	facilitySKUID, err := uuid.Parse(req.FacilitySKUID)
+	if err != nil {
+		return nil, fmt.Errorf("invalid facility_sku_id")
+	}
+
+	facilitySKU, err := s.facilitySKURepo.FindByID(ctx, facilitySKUID, companyID)
+	if err != nil {
+		return nil, err
+	}
+	if facilitySKU == nil {
+		return nil, fmt.Errorf("facility_sku not found")
+	}
+	if facilitySKU.CompanyID != companyID {
+		return nil, fmt.Errorf("facility_sku does not belong to your active company")
+	}
+
+	rows, total, err := s.repo.ListAdjustments(ctx, companyID, req, facilitySKU.FacilityID, facilitySKU.SkuId, facilitySKUID)
+	if err != nil {
+		return nil, err
+	}
+
+	items := make([]StockAdjustmentItem, 0, len(rows))
+	for _, row := range rows {
+		before, after := parseBeforeAfterFromNote(row.Note)
+
+		adjustment := row.Qty
+		if row.TrxType == model.TrxTypeAdjustOut {
+			adjustment = -row.Qty
+		}
+
+		nameParts := strings.TrimSpace(row.UserFirstName + " " + row.UserLastName)
+
+		item := StockAdjustmentItem{
+			TransactionID: row.TransactionID,
+			TrxType:       row.TrxType,
+			TrxDate:       row.TrxDate,
+			Facility: AdjustmentFacility{
+				ID:   row.FacilityID,
+				Name: row.FacilityName,
+			},
+			FacilitySKU: AdjustmentFacilitySKU{
+				ID:      row.FacilitySKUID,
+				SKUID:   row.SKUID,
+				SKUName: row.SKUName,
+			},
+			StockBefore: before,
+			StockAfter:  after,
+			Adjustment:  adjustment,
+			Note:        row.Note,
+			CreatedBy: AdjustmentUser{
+				ID:    row.UserID,
+				Email: row.UserEmail,
+				Name:  strings.TrimSpace(nameParts),
+			},
+		}
+		items = append(items, item)
+	}
+
+	totalPages := int(total) / req.Limit
+	if int(total)%req.Limit > 0 {
+		totalPages++
+	}
+
+	return &ListStockAdjustmentResponse{
+		Data:       items,
 		Total:      total,
 		Page:       req.Page,
 		Limit:      req.Limit,
