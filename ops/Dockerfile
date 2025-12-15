@@ -33,6 +33,7 @@ RUN go mod download
 
 # Copy source code (including docs folder)
 COPY . .
+RUN ls -l /app
 
 # Install swag CLI and generate Swagger docs
 # Always regenerate to ensure docs are up-to-date and static assets are included
@@ -51,9 +52,9 @@ FROM alpine:latest
 RUN apk --no-cache add ca-certificates tzdata
 
 WORKDIR /root/
-
 # Copy the binary from builder
 COPY --from=builder /app/stock-management .
+RUN ls -l /root/
 
 # Create .env file (will be overridden during deployment with actual .env file)
 # Using RUN instead of COPY to handle optional file
