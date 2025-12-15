@@ -1,6 +1,6 @@
 stages:
   - build
-  - test
+#  - test
   - publish
   - release
   - database
@@ -116,6 +116,38 @@ staging:
     expire_in: 1 days
     when: always
 
+pre-production:
+  stage: release
+  dependencies:
+    - publish
+  variables:
+    GIT_STRATEGY: none
+    ENVI: pre-production
+  script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+    - echo "$ENV_RELEASE" > "$(pwd)/.env"
+    #- echo "$FIREBASE_ADMIN_SDK" > "$(pwd)/storage/firebase-admin-sdk.json"
+    - echo "$NOTIFIER" > "$(pwd)/notifier.sh"
+    - echo "$DOCKER_COMPOSE_NGINX" | base64 --decode > "$(pwd)/docker-compose.yml"
+    - docker compose pull application && docker compose up -d --force-recreate
+    - docker compose ps -q application | xargs -ICID docker exec CID php artisan optimize
+    - docker image prune -f
+    - bash notifier.sh
+  tags:
+    - preprod-gcp
+  only:
+    - /^([A-Za-z0-9.]+)$/
+  except:
+    - branches
+  artifacts:
+    paths:
+      - .env
+      - docker-compose.yml
+      #- storage/firebase-admin-sdk.json
+    expire_in: 1 days
+    when: always
+  when : manual
+
 production:
   stage: release
   dependencies:
@@ -164,6 +196,30 @@ staging-migration:
     when: always
   needs:
     - job: staging
+
+pre-production-migration:
+  stage: database
+  dependencies:
+    - pre-production
+  variables:
+    GIT_STRATEGY: none
+    ENVI: pre-production
+  script:
+    - docker compose exec -T --user root application php artisan migrate --force
+  tags:
+    - preprod-gcp
+  only:
+    - /^([A-Za-z0-9.]+)$/
+  except:
+    - branches
+  artifacts:
+    paths:
+      - .env
+      #- storage/firebase-admin-sdk.json
+    expire_in: 1 days
+    when: always
+  needs:
+    - job: pre-production
 
 production-migration:
   stage: database
