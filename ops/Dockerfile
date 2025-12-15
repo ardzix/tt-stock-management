@@ -61,5 +61,5 @@ RUN touch .env
 
 
 # Run the application
-CMD ["./stock-management", "start"]
+CMD /bin/sh -c "StockManagementServer db migrate && StockManagementServer start"
 
