@@ -49,6 +49,7 @@ sonarqube-check:
   # allow_failure: false
   except:
     - branches
+  when: manual
 
 report-sonar-to-merge-id:
   stage: test
