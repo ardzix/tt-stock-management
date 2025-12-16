@@ -37,11 +37,9 @@ func (r *dashboardRepository) GetOverview(ctx context.Context, companyID uuid.UU
 		Scan(&totalQty)
 	overview.TotalOnHandQty = totalQty.Total
 
-	// Active Warehouses (facilities with stock)
+	// Active Warehouses (all active facilities, regardless of stock)
 	r.db.WithContext(ctx).Table("facilities f").
-		Joins("INNER JOIN stock_balances sb ON sb.facility_id = f.id").
-		Where("f.company_id = ? AND f.deleted_at IS NULL AND sb.on_hand_qty > 0", companyID).
-		Distinct("f.id").
+		Where("f.company_id = ? AND f.deleted_at IS NULL AND f.status = 'active'", companyID).
 		Count(&overview.ActiveWarehouses)
 
 	// Low Stock Alerts
@@ -121,9 +119,7 @@ func (r *dashboardRepository) GetOverviewByFacility(ctx context.Context, company
 
 	// Active Warehouses (this facility only, either 0 or 1)
 	r.db.WithContext(ctx).Table("facilities f").
-		Joins("INNER JOIN stock_balances sb ON sb.facility_id = f.id").
-		Where("f.company_id = ? AND f.id = ? AND f.deleted_at IS NULL AND sb.on_hand_qty > 0", companyID, facilityID).
-		Distinct("f.id").
+		Where("f.company_id = ? AND f.id = ? AND f.deleted_at IS NULL AND f.status = 'active'", companyID, facilityID).
 		Count(&overview.ActiveWarehouses)
 
 	// Low Stock Alerts for this facility
