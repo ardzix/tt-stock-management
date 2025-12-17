@@ -64,3 +64,4 @@ RUN ls -l /root
 # Run the application
 #CMD /bin/sh -c "StockManagementServer db migrate && StockManagementServer start"
 CMD ["./stock-management", "start"]
+
