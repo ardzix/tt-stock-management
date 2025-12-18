@@ -2914,12 +2914,18 @@ paths:
   /api/v1/stock/adjustments:
     get:
       description: Get adjustment transactions (ADJUST_IN/ADJUST_OUT), optionally
-        filtered by facility_sku. Includes before/after stock if available in notes
+        filtered by facility_sku or facility. Includes before/after stock if available
+        in notes
       parameters:
       - description: Filter by Facility SKU ID
         format: uuid
         in: query
         name: facility_sku_id
+        type: string
+      - description: Filter by Facility ID
+        format: uuid
+        in: query
+        name: facility_id
         type: string
       - default: 1
         description: Page number
@@ -3665,8 +3671,19 @@ paths:
   /api/v1/superadmin/stock/adjustments:
     get:
       description: Show adjustment transactions (ADJUST_IN/ADJUST_OUT), optionally
-        filtered by facility_sku. Includes before/after stock if present in notes
+        filtered by company, facility_sku, or facility. Includes before/after stock
+        if present in notes
       parameters:
+      - description: Filter by Company ID
+        format: uuid
+        in: query
+        name: company_id
+        type: string
+      - description: Filter by Facility ID
+        format: uuid
+        in: query
+        name: facility_id
+        type: string
       - description: Filter by Facility SKU ID
         format: uuid
         in: query

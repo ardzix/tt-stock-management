@@ -641,6 +641,16 @@ func (s *stockService) ListAdjustments(ctx context.Context, companyID uuid.UUID,
 		}
 	}
 
+	// Optional filter by facility_id (independent from facility_sku)
+	// This works for both company-level and superadmin endpoints.
+	if facilityID == uuid.Nil && req.FacilityID != "" {
+		parsed, err := uuid.Parse(req.FacilityID)
+		if err != nil {
+			return nil, fmt.Errorf("invalid facility_id")
+		}
+		facilityID = parsed
+	}
+
 	rows, total, err := s.repo.ListAdjustments(ctx, companyID, req, facilityID, skuID, facilitySKUID)
 	if err != nil {
 		return nil, err
@@ -725,6 +735,7 @@ func (s *stockService) ListAdjustments(ctx context.Context, companyID uuid.UUID,
 
 		// Parse UUIDs from strings
 		transactionID, _ := uuid.Parse(row.TransactionID)
+		companyIDParsed, _ := uuid.Parse(row.CompanyID)
 		facilityID, _ := uuid.Parse(row.FacilityID)
 		skuID, _ := uuid.Parse(row.SKUID)
 		userID, _ := uuid.Parse(row.UserID)
@@ -761,10 +772,19 @@ func (s *stockService) ListAdjustments(ctx context.Context, companyID uuid.UUID,
 			}
 		}
 
+		var company *AdjustmentCompany
+		if companyIDParsed != uuid.Nil {
+			company = &AdjustmentCompany{
+				ID:   companyIDParsed,
+				Name: row.CompanyName,
+			}
+		}
+
 		item := StockAdjustmentItem{
 			TransactionID: transactionID,
 			TrxType:       row.TrxType,
 			TrxDate:       row.TrxDate,
+			Company:       company,
 			Facility: AdjustmentFacility{
 				ID:   facilityID,
 				Name: row.FacilityName,

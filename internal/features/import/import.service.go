@@ -438,14 +438,15 @@ func (s *importService) ImportStockAdjustment(ctx context.Context, companyID, us
 	if len(linesIn) > 0 {
 		trxNoIn = fmt.Sprintf("%s-%s-%d", model.TrxTypeAdjustIn, time.Now().Format("20060102"), time.Now().Unix()%100000)
 		stIn := model.StockTransaction{
-			CompanyID:     companyID,
-			TrxNo:         trxNoIn,
-			TrxType:       model.TrxTypeAdjustIn,
-			TrxDate:       time.Now(),
-			ReferenceNo:   "CSV Import",
-			ReferenceType: "CSV",
-			Note:          "Imported from CSV file (ADJUST_IN)",
-			CreatedBy:     userID,
+			CompanyID:      companyID,
+			TrxNo:          trxNoIn,
+			TrxType:        model.TrxTypeAdjustIn,
+			TrxDate:        time.Now(),
+			ReferenceNo:    "CSV Import",
+			ReferenceType:  "CSV",
+			Note:           "Imported from CSV file (ADJUST_IN)",
+			IdempotencyKey: uuid.NewString(), // Unique per import run to avoid duplicate idempotency
+			CreatedBy:      userID,
 		}
 		if err := tx.Create(&stIn).Error; err != nil {
 			tx.Rollback()
@@ -465,14 +466,15 @@ func (s *importService) ImportStockAdjustment(ctx context.Context, companyID, us
 	if len(linesOut) > 0 {
 		trxNoOut = fmt.Sprintf("%s-%s-%d", model.TrxTypeAdjustOut, time.Now().Format("20060102"), time.Now().Unix()%100000+1)
 		stOut := model.StockTransaction{
-			CompanyID:     companyID,
-			TrxNo:         trxNoOut,
-			TrxType:       model.TrxTypeAdjustOut,
-			TrxDate:       time.Now(),
-			ReferenceNo:   "CSV Import",
-			ReferenceType: "CSV",
-			Note:          "Imported from CSV file (ADJUST_OUT)",
-			CreatedBy:     userID,
+			CompanyID:      companyID,
+			TrxNo:          trxNoOut,
+			TrxType:        model.TrxTypeAdjustOut,
+			TrxDate:        time.Now(),
+			ReferenceNo:    "CSV Import",
+			ReferenceType:  "CSV",
+			Note:           "Imported from CSV file (ADJUST_OUT)",
+			IdempotencyKey: uuid.NewString(), // Unique per import run to avoid duplicate idempotency
+			CreatedBy:      userID,
 		}
 		if err := tx.Create(&stOut).Error; err != nil {
 			tx.Rollback()

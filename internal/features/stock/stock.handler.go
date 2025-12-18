@@ -289,10 +289,11 @@ func (h *StockHandler) DownloadOnHandStock(c *fiber.Ctx) error {
 
 // ListAdjustments godoc
 // @Summary List stock adjustments
-// @Description Get adjustment transactions (ADJUST_IN/ADJUST_OUT), optionally filtered by facility_sku. Includes before/after stock if available in notes
+// @Description Get adjustment transactions (ADJUST_IN/ADJUST_OUT), optionally filtered by facility_sku or facility. Includes before/after stock if available in notes
 // @Tags Stock Transaction
 // @Produce json
 // @Param facility_sku_id query string false "Filter by Facility SKU ID" format(uuid)
+// @Param facility_id query string false "Filter by Facility ID" format(uuid)
 // @Param page query int false "Page number" default(1)
 // @Param limit query int false "Items per page" default(10)
 // @Success 200 {object} helper.Response{data=ListStockAdjustmentResponse}

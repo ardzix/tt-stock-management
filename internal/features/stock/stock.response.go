@@ -139,6 +139,11 @@ type AdjustmentFacility struct {
 	Name string    `json:"name"`
 }
 
+type AdjustmentCompany struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+}
+
 type AdjustmentFacilitySKU struct {
 	ID     uuid.UUID `json:"facility_sku_id"`
 	SKUID  uuid.UUID `json:"sku_id"`
@@ -155,6 +160,7 @@ type StockAdjustmentItem struct {
 	TransactionID uuid.UUID             `json:"transaction_id"`
 	TrxType       string                `json:"trx_type"`
 	TrxDate       time.Time             `json:"trx_date"`
+	Company       *AdjustmentCompany    `json:"company,omitempty"`
 	Facility      AdjustmentFacility    `json:"facility"`
 	FacilitySKU   AdjustmentFacilitySKU `json:"facility_sku"`
 	StockBefore   *float64              `json:"stock_before,omitempty"`
