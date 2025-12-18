@@ -2898,13 +2898,13 @@ paths:
       - SKU
   /api/v1/stock/adjustments:
     get:
-      description: Get adjustment transactions (ADJUST_IN/ADJUST_OUT) for a specific
-        facility_sku, including before/after stock if available in notes
+      description: Get adjustment transactions (ADJUST_IN/ADJUST_OUT), optionally
+        filtered by facility_sku. Includes before/after stock if available in notes
       parameters:
-      - description: Facility SKU ID
+      - description: Filter by Facility SKU ID
+        format: uuid
         in: query
         name: facility_sku_id
-        required: true
         type: string
       - default: 1
         description: Page number
@@ -2938,7 +2938,7 @@ paths:
             $ref: '#/definitions/helper.Response'
       security:
       - BearerAuth: []
-      summary: List stock adjustments by facility_sku
+      summary: List stock adjustments
       tags:
       - Stock Transaction
   /api/v1/stock/on-hand:
@@ -3557,7 +3557,7 @@ paths:
       - Superadmin
   /api/v1/superadmin/stock-on-hand:
     get:
-      description: List stock balances with filters (company, facility, sku)
+      description: List stock balances with filters (company, facility, sku, status)
       parameters:
       - description: Filter by company ID
         format: uuid
@@ -3573,6 +3573,10 @@ paths:
         format: uuid
         in: query
         name: sku_id
+        type: string
+      - description: Filter by status (available, low, out_of_stock, overstock)
+        in: query
+        name: status
         type: string
       - default: 1
         description: Page number
@@ -3645,13 +3649,13 @@ paths:
       - Superadmin
   /api/v1/superadmin/stock/adjustments:
     get:
-      description: Show adjustment transactions (ADJUST_IN/ADJUST_OUT) for a specific
-        facility_sku, including before/after stock if present in notes
+      description: Show adjustment transactions (ADJUST_IN/ADJUST_OUT), optionally
+        filtered by facility_sku. Includes before/after stock if present in notes
       parameters:
-      - description: Facility SKU ID
+      - description: Filter by Facility SKU ID
+        format: uuid
         in: query
         name: facility_sku_id
-        required: true
         type: string
       - default: 1
         description: Page number
@@ -3685,7 +3689,7 @@ paths:
             $ref: '#/definitions/helper.Response'
       security:
       - BearerAuth: []
-      summary: List stock adjustments by facility_sku (Superadmin)
+      summary: List stock adjustments (Superadmin)
       tags:
       - Superadmin
   /api/v1/superadmin/transactions:
@@ -3742,6 +3746,41 @@ paths:
       security:
       - BearerAuth: []
       summary: List stock transactions (Superadmin only)
+      tags:
+      - Superadmin
+  /api/v1/superadmin/transactions/{id}:
+    get:
+      description: Get details of a specific stock transaction
+      parameters:
+      - description: Transaction ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/stock.StockTransactionResponse'
+              type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Get transaction by ID (Superadmin only)
       tags:
       - Superadmin
   /api/v1/superadmin/users:

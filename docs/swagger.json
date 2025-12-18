@@ -2081,21 +2081,21 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Get adjustment transactions (ADJUST_IN/ADJUST_OUT) for a specific facility_sku, including before/after stock if available in notes",
+                "description": "Get adjustment transactions (ADJUST_IN/ADJUST_OUT), optionally filtered by facility_sku. Includes before/after stock if available in notes",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Stock Transaction"
                 ],
-                "summary": "List stock adjustments by facility_sku",
+                "summary": "List stock adjustments",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Facility SKU ID",
+                        "format": "uuid",
+                        "description": "Filter by Facility SKU ID",
                         "name": "facility_sku_id",
-                        "in": "query",
-                        "required": true
+                        "in": "query"
                     },
                     {
                         "type": "integer",
@@ -3149,7 +3149,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "List stock balances with filters (company, facility, sku)",
+                "description": "List stock balances with filters (company, facility, sku, status)",
                 "produces": [
                     "application/json"
                 ],
@@ -3177,6 +3177,12 @@
                         "format": "uuid",
                         "description": "Filter by SKU ID",
                         "name": "sku_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filter by status (available, low, out_of_stock, overstock)",
+                        "name": "status",
                         "in": "query"
                     },
                     {
@@ -3285,21 +3291,21 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Show adjustment transactions (ADJUST_IN/ADJUST_OUT) for a specific facility_sku, including before/after stock if present in notes",
+                "description": "Show adjustment transactions (ADJUST_IN/ADJUST_OUT), optionally filtered by facility_sku. Includes before/after stock if present in notes",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Superadmin"
                 ],
-                "summary": "List stock adjustments by facility_sku (Superadmin)",
+                "summary": "List stock adjustments (Superadmin)",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Facility SKU ID",
+                        "format": "uuid",
+                        "description": "Filter by Facility SKU ID",
                         "name": "facility_sku_id",
-                        "in": "query",
-                        "required": true
+                        "in": "query"
                     },
                     {
                         "type": "integer",
@@ -3432,6 +3438,65 @@
                                     }
                                 }
                             ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/superadmin/transactions/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Get details of a specific stock transaction",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Superadmin"
+                ],
+                "summary": "Get transaction by ID (Superadmin only)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Transaction ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/stock.StockTransactionResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
                         }
                     }
                 }

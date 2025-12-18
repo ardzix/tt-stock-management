@@ -631,6 +631,72 @@ func (s *stockService) ListAdjustments(ctx context.Context, companyID uuid.UUID,
 		return nil, err
 	}
 
+	// Resolve facility_sku_id for each row (batch query for efficiency)
+	facilitySKUMap := make(map[string]uuid.UUID) // key: "facility_id:sku_id"
+	if len(rows) > 0 {
+		// Collect unique facility_id + sku_id combinations
+		type facilitySKUKey struct {
+			FacilityID uuid.UUID
+			SkuID      uuid.UUID
+		}
+		keys := make(map[facilitySKUKey]bool)
+		for _, row := range rows {
+			facilityID, _ := uuid.Parse(row.FacilityID)
+			skuID, _ := uuid.Parse(row.SKUID)
+			if facilityID != uuid.Nil && skuID != uuid.Nil {
+				keys[facilitySKUKey{FacilityID: facilityID, SkuID: skuID}] = true
+			}
+		}
+
+		// Batch query facility_skus using IN with tuples
+		if len(keys) > 0 {
+			db := config.GetDBConnection()
+			
+			// Build list of tuples for IN clause
+			var tuples []string
+			var args []interface{}
+			argIndex := 1
+			for k := range keys {
+				tuples = append(tuples, fmt.Sprintf("($%d, $%d)", argIndex, argIndex+1))
+				args = append(args, k.FacilityID, k.SkuID)
+				argIndex += 2
+			}
+			
+			// First try to get active facility_skus
+			var facilitySKUs []struct {
+				ID         uuid.UUID `gorm:"column:id"`
+				FacilityID uuid.UUID `gorm:"column:facility_id"`
+				SkuID      uuid.UUID `gorm:"column:sku_id"`
+			}
+			
+			query := fmt.Sprintf(`
+				SELECT DISTINCT ON (facility_id, sku_id) id, facility_id, sku_id
+				FROM facility_skus
+				WHERE (facility_id, sku_id) IN (%s) AND deleted_at IS NULL
+				ORDER BY facility_id, sku_id, created_at DESC
+			`, strings.Join(tuples, ", "))
+			
+			err := db.WithContext(ctx).Raw(query, args...).Scan(&facilitySKUs).Error
+
+			// If no active ones found, get any (including deleted)
+			if err != nil || len(facilitySKUs) == 0 {
+				query = fmt.Sprintf(`
+					SELECT DISTINCT ON (facility_id, sku_id) id, facility_id, sku_id
+					FROM facility_skus
+					WHERE (facility_id, sku_id) IN (%s)
+					ORDER BY facility_id, sku_id, created_at DESC
+				`, strings.Join(tuples, ", "))
+				db.WithContext(ctx).Raw(query, args...).Scan(&facilitySKUs)
+			}
+
+			// Build map
+			for _, fs := range facilitySKUs {
+				key := fmt.Sprintf("%s:%s", fs.FacilityID.String(), fs.SkuID.String())
+				facilitySKUMap[key] = fs.ID
+			}
+		}
+	}
+
 	items := make([]StockAdjustmentItem, 0, len(rows))
 	for _, row := range rows {
 		before, after := parseBeforeAfterFromNote(row.Note)
@@ -642,17 +708,55 @@ func (s *stockService) ListAdjustments(ctx context.Context, companyID uuid.UUID,
 
 		nameParts := strings.TrimSpace(row.UserFirstName + " " + row.UserLastName)
 
+		// Parse UUIDs from strings
+		transactionID, _ := uuid.Parse(row.TransactionID)
+		facilityID, _ := uuid.Parse(row.FacilityID)
+		skuID, _ := uuid.Parse(row.SKUID)
+		userID, _ := uuid.Parse(row.UserID)
+
+		// Resolve facility_sku_id
+		if skuID == uuid.Nil {
+			// This should not happen if query is correct, but handle it gracefully
+			continue
+		}
+		
+		key := fmt.Sprintf("%s:%s", facilityID.String(), skuID.String())
+		facilitySKUID := facilitySKUMap[key]
+		// If not found in map, try to find it directly (fallback)
+		if facilitySKUID == uuid.Nil {
+			var fsID uuid.UUID
+			db := config.GetDBConnection()
+			err := db.WithContext(ctx).Raw(`
+				SELECT id FROM facility_skus 
+				WHERE facility_id = $1 AND sku_id = $2 AND deleted_at IS NULL
+				ORDER BY created_at DESC LIMIT 1
+			`, facilityID, skuID).Scan(&fsID).Error
+			if err == nil && fsID != uuid.Nil {
+				facilitySKUID = fsID
+			} else {
+				// Try without deleted_at check
+				db.WithContext(ctx).Raw(`
+					SELECT id FROM facility_skus 
+					WHERE facility_id = $1 AND sku_id = $2
+					ORDER BY created_at DESC LIMIT 1
+				`, facilityID, skuID).Scan(&fsID)
+				if fsID != uuid.Nil {
+					facilitySKUID = fsID
+				}
+			}
+		}
+
 		item := StockAdjustmentItem{
-			TransactionID: row.TransactionID,
+			TransactionID: transactionID,
 			TrxType:       row.TrxType,
 			TrxDate:       row.TrxDate,
 			Facility: AdjustmentFacility{
-				ID:   row.FacilityID,
+				ID:   facilityID,
 				Name: row.FacilityName,
 			},
 			FacilitySKU: AdjustmentFacilitySKU{
-				ID:      row.FacilitySKUID,
-				SKUID:   row.SKUID,
+				ID:      facilitySKUID,
+				SKUID:   skuID,
 				SKUName: row.SKUName,
 			},
 			StockBefore: before,
@@ -660,7 +764,7 @@ func (s *stockService) ListAdjustments(ctx context.Context, companyID uuid.UUID,
 			Adjustment:  adjustment,
 			Note:        row.Note,
 			CreatedBy: AdjustmentUser{
-				ID:    row.UserID,
+				ID:    userID,
 				Email: row.UserEmail,
 				Name:  strings.TrimSpace(nameParts),
 			},
