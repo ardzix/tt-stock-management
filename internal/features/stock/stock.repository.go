@@ -55,12 +55,19 @@ func (r *stockRepository) CreateTransaction(ctx context.Context, tx *gorm.DB, st
 
 func (r *stockRepository) FindTransactionByID(ctx context.Context, id uuid.UUID, companyID uuid.UUID) (*model.StockTransaction, error) {
 	var st model.StockTransaction
-	err := r.db.WithContext(ctx).
+	query := r.db.WithContext(ctx).
 		Preload("Lines.Facility").
 		Preload("Lines.SKU").
 		Preload("Vehicle").
-		Where("id = ? AND company_id = ?", id, companyID).
-		First(&st).Error
+		Where("id = ?", id)
+	
+	// If companyID is not nil, filter by company (for company users)
+	// If companyID is uuid.Nil, skip company filter (for superadmin)
+	if companyID != uuid.Nil {
+		query = query.Where("company_id = ?", companyID)
+	}
+	
+	err := query.First(&st).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil

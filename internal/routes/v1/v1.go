@@ -105,6 +105,7 @@ func RouteV1(r fiber.Router) {
 	superadminRoute.Get("/facilities/:id", superadminHandler.GetFacility)
 	superadminRoute.Get("/facilities", superadminHandler.ListFacilities)
 	superadminRoute.Get("/facility-skus", superadminHandler.ListFacilitySKUs)
+	superadminRoute.Get("/transactions/:id", superadminHandler.GetTransactionByID)
 	superadminRoute.Get("/transactions", superadminHandler.ListTransactions)
 	superadminRoute.Get("/stock-on-hand", superadminHandler.ListStockOnHand)
 	superadminRoute.Get("/stock-on-hand/download", superadminHandler.DownloadStockOnHand)
