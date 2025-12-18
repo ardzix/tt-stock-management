@@ -96,6 +96,7 @@ type ListStockOnHandRequest struct {
 	CompanyID  string `query:"company_id"`  // optional UUID
 	FacilityID string `query:"facility_id"` // optional UUID
 	SkuID      string `query:"sku_id"`      // optional UUID
+	Status     string `query:"status"`      // optional: available, low, out_of_stock, overstock
 	Page       int    `query:"page"`
 	Limit      int    `query:"limit"`
 }

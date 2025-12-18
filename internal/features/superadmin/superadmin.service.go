@@ -880,6 +880,9 @@ func (s *superadminService) ListStockOnHand(ctx context.Context, req *ListStockO
 			return nil, helper.NewCustomError(fiber.StatusBadRequest, "invalid sku_id")
 		}
 	}
+	if req.Status != "" {
+		filter.Status = req.Status
+	}
 
 	items, total, err := s.repo.ListStockOnHand(ctx, filter)
 	if err != nil {

@@ -83,7 +83,7 @@ func (s *facilitySKUService) AssignSKU(ctx context.Context, facilityID, companyI
 	return ToFacilitySKUResponse(fs), nil
 }
 
-func (s *facilitySKUService) ListByFacility(ctx context.Context, facilityID, companyID uuid.UUID) ([]FacilitySKUResponse, error) {
+func (s *facilitySKUService) ListByFacility(ctx context.Context, facilityID, companyID uuid.UUID, search string) ([]FacilitySKUResponse, error) {
 	// Get facility's company_id to ensure we query with correct company_id
 	facilityCompanyID, err := s.repo.GetFacilityCompanyID(ctx, facilityID)
 	if err != nil {
@@ -99,7 +99,7 @@ func (s *facilitySKUService) ListByFacility(ctx context.Context, facilityID, com
 	}
 
 	// Use facility's company_id for query (should be same as session company_id after check above)
-	list, err := s.repo.ListByFacility(ctx, facilityID, facilityCompanyID)
+	list, err := s.repo.ListByFacility(ctx, facilityID, facilityCompanyID, search)
 	if err != nil {
 		return nil, err
 	}

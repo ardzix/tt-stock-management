@@ -25,6 +25,12 @@ func (s *facilityService) Create(ctx context.Context, companyID uuid.UUID, req *
 		return nil, errors.New("facility code already exists in your company")
 	}
 
+	// Set status: use provided status or default to "active"
+	status := req.Status
+	if status == "" {
+		status = "active"
+	}
+
 	facility := &model.Facility{
 		CompanyID: companyID,
 		Code:      req.Code,
@@ -32,7 +38,7 @@ func (s *facilityService) Create(ctx context.Context, companyID uuid.UUID, req *
 		Address:   req.Address,
 		City:      req.City,
 		Capacity:  req.Capacity,
-		Status:    "active",
+		Status:    status,
 	}
 
 	if err := s.repo.Create(ctx, facility); err != nil {
@@ -96,6 +102,18 @@ func (s *facilityService) Update(ctx context.Context, id uuid.UUID, companyID uu
 	}
 	if facility == nil {
 		return nil, errors.New("facility not found")
+	}
+
+	// If code is provided and different, check for duplicates
+	if req.Code != "" && req.Code != facility.Code {
+		existing, err := s.repo.FindByCode(ctx, req.Code, companyID)
+		if err != nil {
+			return nil, err
+		}
+		if existing != nil && existing.ID != id {
+			return nil, errors.New("facility code already exists in your company")
+		}
+		facility.Code = req.Code
 	}
 
 	facility.Name = req.Name

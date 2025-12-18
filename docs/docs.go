@@ -1046,7 +1046,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Get all SKUs assigned to a facility",
+                "description": "Get all SKUs assigned to a facility, optionally filtered by search term",
                 "produces": [
                     "application/json"
                 ],
@@ -1061,6 +1061,12 @@ const docTemplate = `{
                         "name": "facility_id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Search by SKU name, SKU code, or description",
+                        "name": "search",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -2083,21 +2089,21 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Get adjustment transactions (ADJUST_IN/ADJUST_OUT) for a specific facility_sku, including before/after stock if available in notes",
+                "description": "Get adjustment transactions (ADJUST_IN/ADJUST_OUT), optionally filtered by facility_sku. Includes before/after stock if available in notes",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Stock Transaction"
                 ],
-                "summary": "List stock adjustments by facility_sku",
+                "summary": "List stock adjustments",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Facility SKU ID",
+                        "format": "uuid",
+                        "description": "Filter by Facility SKU ID",
                         "name": "facility_sku_id",
-                        "in": "query",
-                        "required": true
+                        "in": "query"
                     },
                     {
                         "type": "integer",
@@ -3151,7 +3157,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "List stock balances with filters (company, facility, sku)",
+                "description": "List stock balances with filters (company, facility, sku, status)",
                 "produces": [
                     "application/json"
                 ],
@@ -3179,6 +3185,12 @@ const docTemplate = `{
                         "format": "uuid",
                         "description": "Filter by SKU ID",
                         "name": "sku_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filter by status (available, low, out_of_stock, overstock)",
+                        "name": "status",
                         "in": "query"
                     },
                     {
@@ -3287,21 +3299,21 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Show adjustment transactions (ADJUST_IN/ADJUST_OUT) for a specific facility_sku, including before/after stock if present in notes",
+                "description": "Show adjustment transactions (ADJUST_IN/ADJUST_OUT), optionally filtered by facility_sku. Includes before/after stock if present in notes",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Superadmin"
                 ],
-                "summary": "List stock adjustments by facility_sku (Superadmin)",
+                "summary": "List stock adjustments (Superadmin)",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Facility SKU ID",
+                        "format": "uuid",
+                        "description": "Filter by Facility SKU ID",
                         "name": "facility_sku_id",
-                        "in": "query",
-                        "required": true
+                        "in": "query"
                     },
                     {
                         "type": "integer",
@@ -3434,6 +3446,65 @@ const docTemplate = `{
                                     }
                                 }
                             ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/superadmin/transactions/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Get details of a specific stock transaction",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Superadmin"
+                ],
+                "summary": "Get transaction by ID (Superadmin only)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Transaction ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/stock.StockTransactionResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/helper.Response"
                         }
                     }
                 }
@@ -5457,6 +5528,14 @@ const docTemplate = `{
                 "name": {
                     "type": "string",
                     "maxLength": 255
+                },
+                "status": {
+                    "description": "Optional, defaults to \"active\"",
+                    "type": "string",
+                    "enum": [
+                        "active",
+                        "inactive"
+                    ]
                 }
             }
         },
@@ -5538,6 +5617,11 @@ const docTemplate = `{
                 "city": {
                     "type": "string",
                     "maxLength": 100
+                },
+                "code": {
+                    "description": "Optional, but if provided must be unique",
+                    "type": "string",
+                    "maxLength": 50
                 },
                 "name": {
                     "type": "string",

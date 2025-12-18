@@ -11,7 +11,7 @@ type FacilitySKURepository interface {
 	Create(ctx context.Context, fs *model.FacilitySKU) error
 	FindByID(ctx context.Context, id uuid.UUID, companyID uuid.UUID) (*model.FacilitySKU, error)
 	FindByFacilityAndSKU(ctx context.Context, facilityID, skuID, companyID uuid.UUID) (*model.FacilitySKU, error)
-	ListByFacility(ctx context.Context, facilityID, companyID uuid.UUID) ([]model.FacilitySKU, error)
+	ListByFacility(ctx context.Context, facilityID, companyID uuid.UUID, search string) ([]model.FacilitySKU, error)
 	Update(ctx context.Context, fs *model.FacilitySKU) error
 	Delete(ctx context.Context, id uuid.UUID, companyID uuid.UUID) error
 	GetFacilityCompanyID(ctx context.Context, facilityID uuid.UUID) (uuid.UUID, error)
@@ -19,7 +19,7 @@ type FacilitySKURepository interface {
 
 type FacilitySKUService interface {
 	AssignSKU(ctx context.Context, facilityID, companyID uuid.UUID, req *AssignSKURequest) (*FacilitySKUResponse, error)
-	ListByFacility(ctx context.Context, facilityID, companyID uuid.UUID) ([]FacilitySKUResponse, error)
+	ListByFacility(ctx context.Context, facilityID, companyID uuid.UUID, search string) ([]FacilitySKUResponse, error)
 	UpdateThreshold(ctx context.Context, facilityID, skuID, companyID uuid.UUID, req *UpdateThresholdRequest) (*FacilitySKUResponse, error)
 	UnassignSKU(ctx context.Context, facilityID, skuID, companyID uuid.UUID) error
 }

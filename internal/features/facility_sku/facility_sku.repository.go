@@ -258,7 +258,7 @@ func (r *facilitySKURepository) FindByFacilityAndSKU(ctx context.Context, facili
 	return fs, nil
 }
 
-func (r *facilitySKURepository) ListByFacility(ctx context.Context, facilityID, companyID uuid.UUID) ([]model.FacilitySKU, error) {
+func (r *facilitySKURepository) ListByFacility(ctx context.Context, facilityID, companyID uuid.UUID, search string) ([]model.FacilitySKU, error) {
 	// Use raw SQL with explicit column mapping
 	// Scan to string first, then parse to UUID to avoid scan errors
 	type FacilitySKURow struct {
@@ -310,13 +310,29 @@ func (r *facilitySKURepository) ListByFacility(ctx context.Context, facilityID, 
 		fmt.Printf("DEBUG ListByFacility: First row company_id=%s\n", debugRows[0].CompanyID)
 	}
 
+	// Build query with optional search filter
 	query := `
-		SELECT id, company_id, facility_id, sku_id, description, low_stock_threshold, high_stock_threshold, status, created_at, updated_at, deleted_at
-		FROM facility_skus
-		WHERE facility_id = $1 AND company_id = $2 AND deleted_at IS NULL
-		ORDER BY created_at DESC
+		SELECT fs.id, fs.company_id, fs.facility_id, fs.sku_id, fs.description, fs.low_stock_threshold, fs.high_stock_threshold, fs.status, fs.created_at, fs.updated_at, fs.deleted_at
+		FROM facility_skus fs
+		LEFT JOIN skus s ON s.id = fs.sku_id AND s.deleted_at IS NULL
+		WHERE fs.facility_id = $1 AND fs.company_id = $2 AND fs.deleted_at IS NULL
 	`
-	err = r.db.WithContext(ctx).Raw(query, facilityID, facilityCompanyID).Scan(&rows).Error
+	args := []interface{}{facilityID, facilityCompanyID}
+	
+	// Add search filter if provided
+	if search != "" {
+		searchPattern := "%" + search + "%"
+		query += ` AND (
+			fs.description ILIKE $3 OR 
+			s.name ILIKE $3 OR 
+			s.sku_code ILIKE $3
+		)`
+		args = append(args, searchPattern)
+	}
+	
+	query += ` ORDER BY fs.created_at DESC`
+	
+	err = r.db.WithContext(ctx).Raw(query, args...).Scan(&rows).Error
 	if err != nil {
 		fmt.Printf("DEBUG ListByFacility: Query error: %v\n", err)
 		return nil, err

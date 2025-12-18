@@ -1,0 +1,6 @@
+facility_code,sku_code,qty,uom,note,reference_no
+WH-001,SKU-TEST-001,40,KG,First adjustment for same SKU,REF-001
+WH-001,SKU-TEST-001,60,KG,Second adjustment for same SKU,REF-002
+WH-001,SKU-TEST-002,30,UNIT,First adjustment for SKU 002,REF-003
+WH-001,SKU-TEST-002,70,UNIT,Second adjustment for SKU 002,REF-004
+

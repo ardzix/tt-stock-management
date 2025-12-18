@@ -363,20 +363,22 @@ func (r *superadminRepository) ListFacilitySKUs(ctx context.Context, filter *Lis
 	var total int64
 
 	query := r.db.WithContext(ctx).Model(&model.FacilitySKU{}).
-		Where("deleted_at IS NULL")
+		Where("facility_skus.deleted_at IS NULL")
 
 	if filter.CompanyID != nil {
-		query = query.Where("company_id = ?", *filter.CompanyID)
+		query = query.Where("facility_skus.company_id = ?", *filter.CompanyID)
 	}
 	if filter.FacilityID != nil {
-		query = query.Where("facility_id = ?", *filter.FacilityID)
+		query = query.Where("facility_skus.facility_id = ?", *filter.FacilityID)
 	}
 	if filter.SkuID != nil {
-		query = query.Where("sku_id = ?", *filter.SkuID)
+		query = query.Where("facility_skus.sku_id = ?", *filter.SkuID)
 	}
 	if filter.Search != "" {
 		like := "%" + filter.Search + "%"
-		query = query.Where("description ILIKE ?", like)
+		// Search in facility_sku description, SKU name, and SKU code
+		query = query.Joins("JOIN skus ON skus.id = facility_skus.sku_id AND skus.deleted_at IS NULL").
+			Where("facility_skus.description ILIKE ? OR skus.name ILIKE ? OR skus.sku_code ILIKE ?", like, like, like)
 	}
 
 	if err := query.Count(&total).Error; err != nil {
@@ -519,6 +521,19 @@ func (r *superadminRepository) ListStockOnHand(ctx context.Context, filter *List
 	}
 	if filter.SkuID != nil {
 		query = query.Where("stock_balances.sku_id = ?", *filter.SkuID)
+	}
+	if filter.Status != "" {
+		// Filter by status using the same logic as the CASE expression
+		switch filter.Status {
+		case "out_of_stock":
+			query = query.Where("stock_balances.on_hand_qty = 0")
+		case "low":
+			query = query.Where("stock_balances.on_hand_qty > 0 AND stock_balances.on_hand_qty <= COALESCE(facility_skus.low_stock_threshold, 0)")
+		case "overstock":
+			query = query.Where("COALESCE(facility_skus.high_stock_threshold, 0) > 0 AND stock_balances.on_hand_qty > COALESCE(facility_skus.high_stock_threshold, 0)")
+		case "available":
+			query = query.Where("stock_balances.on_hand_qty > COALESCE(facility_skus.low_stock_threshold, 0) AND (COALESCE(facility_skus.high_stock_threshold, 0) = 0 OR stock_balances.on_hand_qty <= COALESCE(facility_skus.high_stock_threshold, 0))")
+		}
 	}
 
 	if err := query.Count(&total).Error; err != nil {

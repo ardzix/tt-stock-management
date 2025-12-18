@@ -29,12 +29,12 @@ func NewSuperadminHandler(service SuperadminService, stockService stock.StockSer
 }
 
 // ListStockAdjustments godoc
-// @Summary List stock adjustments by facility_sku (Superadmin)
-// @Description Show adjustment transactions (ADJUST_IN/ADJUST_OUT) for a specific facility_sku, including before/after stock if present in notes
+// @Summary List stock adjustments (Superadmin)
+// @Description Show adjustment transactions (ADJUST_IN/ADJUST_OUT), optionally filtered by facility_sku. Includes before/after stock if present in notes
 // @Tags Superadmin
 // @Produce json
 // @Security BearerAuth
-// @Param facility_sku_id query string true "Facility SKU ID"
+// @Param facility_sku_id query string false "Filter by Facility SKU ID" format(uuid)
 // @Param page query int false "Page number" default(1)
 // @Param limit query int false "Items per page" default(10)
 // @Success 200 {object} helper.Response{data=stock.ListStockAdjustmentResponse}
@@ -58,18 +58,23 @@ func (h *SuperadminHandler) ListStockAdjustments(c *fiber.Ctx) error {
 		return helper.SendBadRequest(c, helper.FormatValidationError(err))
 	}
 
-	// Resolve company_id from facility_skus table (superadmin bypass company context)
-	db := config.GetDBConnection()
-	var companyIDStr string
-	if err := db.Raw("SELECT company_id FROM facility_skus WHERE id = ? AND deleted_at IS NULL", req.FacilitySKUID).Scan(&companyIDStr).Error; err != nil {
-		return helper.SendInternalServerError(c, fmt.Sprintf("Failed to resolve facility_sku: %v", err))
-	}
-	if companyIDStr == "" {
-		return helper.SendBadRequest(c, "facility_sku not found")
-	}
-	companyID, err := uuid.Parse(companyIDStr)
-	if err != nil {
-		return helper.SendInternalServerError(c, fmt.Sprintf("Failed to parse company_id: %v", err))
+	// For superadmin, if facility_sku_id is provided, resolve company_id from it
+	// If not provided, companyID will be uuid.Nil (global search)
+	var companyID uuid.UUID
+	if req.FacilitySKUID != "" {
+		db := config.GetDBConnection()
+		var companyIDStr string
+		if err := db.Raw("SELECT company_id FROM facility_skus WHERE id = ? AND deleted_at IS NULL", req.FacilitySKUID).Scan(&companyIDStr).Error; err != nil {
+			return helper.SendInternalServerError(c, fmt.Sprintf("Failed to resolve facility_sku: %v", err))
+		}
+		if companyIDStr == "" {
+			return helper.SendBadRequest(c, "facility_sku not found")
+		}
+		parsed, err := uuid.Parse(companyIDStr)
+		if err != nil {
+			return helper.SendInternalServerError(c, fmt.Sprintf("Failed to parse company_id: %v", err))
+		}
+		companyID = parsed
 	}
 
 	result, err := h.stockService.ListAdjustments(c.Context(), companyID, &req)
@@ -634,15 +639,46 @@ func (h *SuperadminHandler) ListTransactions(c *fiber.Ctx) error {
 	return helper.SendSuccess(c, fiber.StatusOK, "Transactions retrieved successfully", result)
 }
 
+// GetTransactionByID godoc
+// @Summary Get transaction by ID (Superadmin only)
+// @Description Get details of a specific stock transaction
+// @Tags Superadmin
+// @Produce json
+// @Security BearerAuth
+// @Param id path string true "Transaction ID" format(uuid)
+// @Success 200 {object} helper.Response{data=stock.StockTransactionResponse}
+// @Failure 404 {object} helper.Response
+// @Failure 500 {object} helper.Response
+// @Router /api/v1/superadmin/transactions/{id} [get]
+func (h *SuperadminHandler) GetTransactionByID(c *fiber.Ctx) error {
+	idParam := c.Params("id")
+	id, err := uuid.Parse(idParam)
+	if err != nil {
+		return helper.SendBadRequest(c, "Invalid transaction ID")
+	}
+
+	// For superadmin, pass uuid.Nil as companyID to bypass company filter
+	result, err := h.stockService.GetTransactionByID(c.Context(), id, uuid.Nil)
+	if err != nil {
+		if err.Error() == "transaction not found" {
+			return helper.SendNotFound(c, "Transaction not found")
+		}
+		return helper.SendInternalServerError(c, err.Error())
+	}
+
+	return helper.SendSuccess(c, fiber.StatusOK, "Transaction retrieved successfully", result)
+}
+
 // ListStockOnHand godoc
 // @Summary List stock on hand (Superadmin only)
-// @Description List stock balances with filters (company, facility, sku)
+// @Description List stock balances with filters (company, facility, sku, status)
 // @Tags Superadmin
 // @Produce json
 // @Security BearerAuth
 // @Param company_id query string false "Filter by company ID" format(uuid)
 // @Param facility_id query string false "Filter by facility ID" format(uuid)
 // @Param sku_id query string false "Filter by SKU ID" format(uuid)
+// @Param status query string false "Filter by status (available, low, out_of_stock, overstock)"
 // @Param page query int false "Page number" default(1)
 // @Param limit query int false "Items per page" default(20)
 // @Success 200 {object} helper.Response{data=ListStockOnHandResponse}
@@ -758,4 +794,3 @@ func (h *SuperadminHandler) DownloadStockOnHand(c *fiber.Ctx) error {
 
 	return nil
 }
-

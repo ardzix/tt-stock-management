@@ -102,9 +102,9 @@ func (s *importService) ImportSKUAndFacilitySKU(ctx context.Context, companyID, 
 		lowThreshold, _ := strconv.ParseFloat(lowThresholdStr, 64)
 		highThreshold, _ := strconv.ParseFloat(highThresholdStr, 64)
 
-		// Find or create SKU (only if not deleted)
+		// Find or create SKU (check including deleted ones due to unique constraint)
 		var sku model.SKU
-		err = tx.Where("sku_code = ? AND deleted_at IS NULL", skuCode).First(&sku).Error
+		err = tx.Unscoped().Where("sku_code = ?", skuCode).First(&sku).Error
 		if err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				// Create new SKU
@@ -126,6 +126,34 @@ func (s *importService) ImportSKUAndFacilitySKU(ctx context.Context, companyID, 
 				result.Errors = append(result.Errors, fmt.Sprintf("Line %d: failed to query SKU: %v", lineNum, err))
 				continue
 			}
+		} else {
+			// SKU exists (may be deleted or not)
+			if sku.DeletedAt.Valid {
+				// SKU was deleted, restore it and update
+				sku.Name = skuName
+				sku.Unit = skuUnit
+				sku.Description = skuDescription
+				sku.Category = "" // Category not in CSV import format
+				sku.Status = "active"
+				sku.DeletedAt = gorm.DeletedAt{} // Clear deleted_at to restore
+				if err := tx.Unscoped().Save(&sku).Error; err != nil {
+					result.FailedRows++
+					result.Errors = append(result.Errors, fmt.Sprintf("Line %d: failed to restore SKU: %v", lineNum, err))
+					continue
+				}
+			} else {
+				// SKU exists and not deleted, update it
+				sku.Name = skuName
+				sku.Unit = skuUnit
+				sku.Description = skuDescription
+				// Don't update Category if not in CSV
+				// Status remains as is
+				if err := tx.Save(&sku).Error; err != nil {
+					result.FailedRows++
+					result.Errors = append(result.Errors, fmt.Sprintf("Line %d: failed to update SKU: %v", lineNum, err))
+					continue
+				}
+			}
 		}
 
 		// Find facility
@@ -137,22 +165,38 @@ func (s *importService) ImportSKUAndFacilitySKU(ctx context.Context, companyID, 
 			continue
 		}
 
-		// Check if FacilitySKU already exists
+		// Check if FacilitySKU already exists (including deleted ones)
 		var existingFacilitySKU model.FacilitySKU
-		err = tx.Where("company_id = ? AND facility_id = ? AND sku_id = ?", companyID, facility.ID, sku.ID).First(&existingFacilitySKU).Error
+		err = tx.Unscoped().Where("company_id = ? AND facility_id = ? AND sku_id = ?", companyID, facility.ID, sku.ID).First(&existingFacilitySKU).Error
 		if err == nil {
-			// Update existing
-			existingFacilitySKU.Description = facilitySKUDescription
-			existingFacilitySKU.LowStockThreshold = lowThreshold
-			existingFacilitySKU.HighStockThreshold = highThreshold
-			if err := tx.Save(&existingFacilitySKU).Error; err != nil {
-				result.FailedRows++
-				result.Errors = append(result.Errors, fmt.Sprintf("Line %d: failed to update FacilitySKU: %v", lineNum, err))
-				continue
+			// FacilitySKU exists (may be deleted or not)
+			if existingFacilitySKU.DeletedAt.Valid {
+				// FacilitySKU was deleted, restore it and update
+				existingFacilitySKU.Description = facilitySKUDescription
+				existingFacilitySKU.LowStockThreshold = lowThreshold
+				existingFacilitySKU.HighStockThreshold = highThreshold
+				existingFacilitySKU.Status = "active"
+				existingFacilitySKU.DeletedAt = gorm.DeletedAt{} // Clear deleted_at to restore
+				if err := tx.Unscoped().Save(&existingFacilitySKU).Error; err != nil {
+					result.FailedRows++
+					result.Errors = append(result.Errors, fmt.Sprintf("Line %d: failed to restore FacilitySKU: %v", lineNum, err))
+					continue
+				}
+			} else {
+				// Update existing (not deleted)
+				existingFacilitySKU.Description = facilitySKUDescription
+				existingFacilitySKU.LowStockThreshold = lowThreshold
+				existingFacilitySKU.HighStockThreshold = highThreshold
+				if err := tx.Save(&existingFacilitySKU).Error; err != nil {
+					result.FailedRows++
+					result.Errors = append(result.Errors, fmt.Sprintf("Line %d: failed to update FacilitySKU: %v", lineNum, err))
+					continue
+				}
 			}
 		} else if errors.Is(err, gorm.ErrRecordNotFound) {
 			// Create new FacilitySKU
 			facilitySKU := model.FacilitySKU{
+				ID:                 uuid.New(), // Generate ID explicitly
 				CompanyID:          companyID,
 				FacilityID:         facility.ID,
 				SkuId:              sku.ID,
@@ -223,6 +267,10 @@ func (s *importService) ImportStockAdjustment(ctx context.Context, companyID, us
 	}()
 
 	// Kumpulkan line ADJUST_IN dan ADJUST_OUT (mirip handleAdjustTransaction)
+	// Use map to track initial balances per facility_id + sku_id to avoid double-counting
+	initialBalances := make(map[string]float64) // key: "facilityID:skuID"
+	balanceObjects := make(map[string]*model.StockBalance) // key: "facilityID:skuID"
+	
 	var linesIn []model.StockTransactionLine
 	var linesOut []model.StockTransactionLine
 
@@ -287,31 +335,45 @@ func (s *importService) ImportStockAdjustment(ctx context.Context, companyID, us
 			continue
 		}
 
-		// Update stock balance berbasis physical count (ADJUST)
-		var stockBalance model.StockBalance
-		err = tx.Where("company_id = ? AND facility_id = ? AND sku_id = ?", companyID, facility.ID, sku.ID).First(&stockBalance).Error
-		if err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				// Create new stock balance, systemQty awal 0
-				stockBalance = model.StockBalance{
-					CompanyID:  companyID,
-					FacilityID: facility.ID,
-					SkuId:      sku.ID,
-					OnHandQty:  0,
-				}
-				if err := tx.Create(&stockBalance).Error; err != nil {
+		// Get or cache initial balance (only fetch once per facility_id + sku_id combination)
+		balanceKey := fmt.Sprintf("%s:%s", facility.ID.String(), sku.ID.String())
+		var systemQty float64
+		var stockBalance *model.StockBalance
+		
+		if initialQty, exists := initialBalances[balanceKey]; exists {
+			// Already fetched for this combination, use cached value
+			systemQty = initialQty
+			stockBalance = balanceObjects[balanceKey]
+		} else {
+			// First time seeing this combination, fetch and cache
+			var balance model.StockBalance
+			err = tx.Where("company_id = ? AND facility_id = ? AND sku_id = ?", companyID, facility.ID, sku.ID).First(&balance).Error
+			if err != nil {
+				if errors.Is(err, gorm.ErrRecordNotFound) {
+					// Create new stock balance, systemQty awal 0
+					balance = model.StockBalance{
+						CompanyID:  companyID,
+						FacilityID: facility.ID,
+						SkuId:      sku.ID,
+						OnHandQty:  0,
+					}
+					if err := tx.Create(&balance).Error; err != nil {
+						result.FailedRows++
+						result.Errors = append(result.Errors, fmt.Sprintf("Line %d: failed to create stock balance: %v", lineNum, err))
+						continue
+					}
+				} else {
 					result.FailedRows++
-					result.Errors = append(result.Errors, fmt.Sprintf("Line %d: failed to create stock balance: %v", lineNum, err))
+					result.Errors = append(result.Errors, fmt.Sprintf("Line %d: failed to query stock balance: %v", lineNum, err))
 					continue
 				}
-			} else {
-				result.FailedRows++
-				result.Errors = append(result.Errors, fmt.Sprintf("Line %d: failed to query stock balance: %v", lineNum, err))
-				continue
 			}
+			systemQty = balance.OnHandQty
+			initialBalances[balanceKey] = systemQty
+			balanceObjects[balanceKey] = &balance
+			stockBalance = &balance
 		}
 
-		systemQty := stockBalance.OnHandQty
 		physicalQty := qty
 		diff := physicalQty - systemQty
 
@@ -357,7 +419,7 @@ func (s *importService) ImportStockAdjustment(ctx context.Context, companyID, us
 			stockBalance.OnHandQty -= absDiff
 		}
 
-		if err := tx.Save(&stockBalance).Error; err != nil {
+		if err := tx.Save(stockBalance).Error; err != nil {
 			result.FailedRows++
 			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: failed to update stock balance: %v", lineNum, err))
 			continue

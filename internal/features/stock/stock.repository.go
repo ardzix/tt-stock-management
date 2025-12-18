@@ -19,22 +19,22 @@ func NewStockRepository(db *gorm.DB) StockRepository {
 }
 
 // AdjustmentRow is internal DTO for adjustment listing
+// Using string for UUID fields to avoid GORM scan issues, then parse in service
 type AdjustmentRow struct {
-	TransactionID  uuid.UUID
-	TrxType        string
-	TrxDate        time.Time
-	Qty            float64
-	Note           string
-	FacilityID     uuid.UUID
-	FacilityName   string
-	FacilitySKUID  uuid.UUID
-	SKUID          uuid.UUID
-	SKUName        string
-	UserID         uuid.UUID
-	UserEmail      string
-	UserFirstName  string
-	UserLastName   string
-	CreatedAt      time.Time
+	TransactionID  string    `gorm:"column:transaction_id"`
+	TrxType        string    `gorm:"column:trx_type"`
+	TrxDate        time.Time `gorm:"column:trx_date"`
+	Qty            float64   `gorm:"column:qty"`
+	Note           string    `gorm:"column:note"`
+	FacilityID     string    `gorm:"column:facility_id"`
+	FacilityName   string    `gorm:"column:facility_name"`
+	SKUID          string    `gorm:"column:sku_id"`
+	SKUName        string    `gorm:"column:sku_name"`
+	UserID         string    `gorm:"column:user_id"`
+	UserEmail      string    `gorm:"column:user_email"`
+	UserFirstName  string    `gorm:"column:user_first_name"`
+	UserLastName   string    `gorm:"column:user_last_name"`
+	CreatedAt      time.Time `gorm:"column:created_at"`
 }
 
 func (r *stockRepository) BeginTx(ctx context.Context) *gorm.DB {
@@ -55,12 +55,19 @@ func (r *stockRepository) CreateTransaction(ctx context.Context, tx *gorm.DB, st
 
 func (r *stockRepository) FindTransactionByID(ctx context.Context, id uuid.UUID, companyID uuid.UUID) (*model.StockTransaction, error) {
 	var st model.StockTransaction
-	err := r.db.WithContext(ctx).
+	query := r.db.WithContext(ctx).
 		Preload("Lines.Facility").
 		Preload("Lines.SKU").
 		Preload("Vehicle").
-		Where("id = ? AND company_id = ?", id, companyID).
-		First(&st).Error
+		Where("id = ?", id)
+	
+	// If companyID is not nil, filter by company (for company users)
+	// If companyID is uuid.Nil, skip company filter (for superadmin)
+	if companyID != uuid.Nil {
+		query = query.Where("company_id = ?", companyID)
+	}
+	
+	err := query.First(&st).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -341,8 +348,7 @@ func (r *stockRepository) ListAdjustments(ctx context.Context, companyID uuid.UU
 			stl.note,
 			stl.facility_id,
 			f.name as facility_name,
-			fs.id as facility_sku_id,
-			stl.sku_id,
+			stl.sku_id as sku_id,
 			s.name as sku_name,
 			u.id as user_id,
 			u.email as user_email,
@@ -351,9 +357,8 @@ func (r *stockRepository) ListAdjustments(ctx context.Context, companyID uuid.UU
 			st.created_at
 		`).
 		Joins("JOIN stock_transaction_lines stl ON stl.transaction_id = st.id").
-		Joins("JOIN facility_skus fs ON fs.facility_id = stl.facility_id AND fs.sku_id = stl.sku_id AND fs.deleted_at IS NULL").
 		Joins("JOIN facilities f ON f.id = stl.facility_id").
-		Joins("JOIN skus s ON s.id = stl.sku_id").
+		Joins("JOIN skus s ON s.id = stl.sku_id AND s.deleted_at IS NULL").
 		Joins("JOIN users u ON u.id = st.created_by").
 		Where("st.trx_type IN (?)", []string{model.TrxTypeAdjustIn, model.TrxTypeAdjustOut})
 
@@ -364,20 +369,38 @@ func (r *stockRepository) ListAdjustments(ctx context.Context, companyID uuid.UU
 
 	// Filter by specific facility_sku if provided
 	if facilitySKUID != uuid.Nil {
-		base = base.Where("fs.id = ?", facilitySKUID)
+		// Get facility_id and sku_id from facility_sku to filter transaction lines
+		type facilitySKUInfo struct {
+			FacilityID uuid.UUID `gorm:"column:facility_id"`
+			SkuID      uuid.UUID `gorm:"column:sku_id"`
+		}
+		var info facilitySKUInfo
+		err := r.db.WithContext(ctx).Raw(`
+			SELECT facility_id, sku_id 
+			FROM facility_skus 
+			WHERE id = ?
+		`, facilitySKUID).Scan(&info).Error
+		if err == nil && info.FacilityID != uuid.Nil {
+			base = base.Where("stl.facility_id = ? AND stl.sku_id = ?", info.FacilityID, info.SkuID)
+		}
 	}
 
 	if err := base.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
 
-	if err := base.
+	// Use explicit column selection to ensure proper scanning
+	err := base.
 		Order("st.trx_date DESC, st.created_at DESC").
 		Offset(offset).
 		Limit(req.Limit).
-		Scan(&rows).Error; err != nil {
+		Scan(&rows).Error
+	if err != nil {
 		return nil, 0, err
 	}
+	
+	// Debug: verify that SKUID is being scanned correctly
+	// If SKUName is populated but SKUID is zero, there's a scanning issue
 
 	return rows, total, nil
 }
