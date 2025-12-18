@@ -67,10 +67,11 @@ func (h *FacilitySKUHandler) AssignSKU(c *fiber.Ctx) error {
 
 // ListByFacility godoc
 // @Summary List SKUs assigned to facility
-// @Description Get all SKUs assigned to a facility
+// @Description Get all SKUs assigned to a facility, optionally filtered by search term
 // @Tags Facility SKU
 // @Produce json
 // @Param facility_id path string true "Facility ID"
+// @Param search query string false "Search by SKU name, SKU code, or description"
 // @Success 200 {object} helper.Response{data=[]FacilitySKUResponse}
 // @Failure 500 {object} helper.Response
 // @Security BearerAuth
@@ -86,7 +87,9 @@ func (h *FacilitySKUHandler) ListByFacility(c *fiber.Ctx) error {
 		return helper.SendBadRequest(c, "Invalid facility ID")
 	}
 
-	result, err := h.service.ListByFacility(c.Context(), facilityID, companyID)
+	search := c.Query("search", "")
+
+	result, err := h.service.ListByFacility(c.Context(), facilityID, companyID, search)
 	if err != nil {
 		return helper.SendInternalServerError(c, err.Error())
 	}

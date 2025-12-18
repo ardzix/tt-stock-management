@@ -338,6 +338,12 @@ definitions:
       name:
         maxLength: 255
         type: string
+      status:
+        description: Optional, defaults to "active"
+        enum:
+        - active
+        - inactive
+        type: string
     required:
     - code
     - name
@@ -391,6 +397,10 @@ definitions:
         type: number
       city:
         maxLength: 100
+        type: string
+      code:
+        description: Optional, but if provided must be unique
+        maxLength: 50
         type: string
       name:
         maxLength: 255
@@ -2262,12 +2272,17 @@ paths:
       - Facility
   /api/v1/facilities/{facility_id}/skus:
     get:
-      description: Get all SKUs assigned to a facility
+      description: Get all SKUs assigned to a facility, optionally filtered by search
+        term
       parameters:
       - description: Facility ID
         in: path
         name: facility_id
         required: true
+        type: string
+      - description: Search by SKU name, SKU code, or description
+        in: query
+        name: search
         type: string
       produces:
       - application/json

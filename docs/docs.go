@@ -1046,7 +1046,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Get all SKUs assigned to a facility",
+                "description": "Get all SKUs assigned to a facility, optionally filtered by search term",
                 "produces": [
                     "application/json"
                 ],
@@ -1061,6 +1061,12 @@ const docTemplate = `{
                         "name": "facility_id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Search by SKU name, SKU code, or description",
+                        "name": "search",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -5522,6 +5528,14 @@ const docTemplate = `{
                 "name": {
                     "type": "string",
                     "maxLength": 255
+                },
+                "status": {
+                    "description": "Optional, defaults to \"active\"",
+                    "type": "string",
+                    "enum": [
+                        "active",
+                        "inactive"
+                    ]
                 }
             }
         },
@@ -5603,6 +5617,11 @@ const docTemplate = `{
                 "city": {
                     "type": "string",
                     "maxLength": 100
+                },
+                "code": {
+                    "description": "Optional, but if provided must be unique",
+                    "type": "string",
+                    "maxLength": 50
                 },
                 "name": {
                     "type": "string",

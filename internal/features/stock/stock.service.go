@@ -41,6 +41,9 @@ func (s *stockService) handleAdjustTransaction(ctx context.Context, companyID, u
 	}()
 
 	// Process each line to calculate adjustment
+	// Use map to track initial balances per facility_id + sku_id to avoid double-counting
+	initialBalances := make(map[string]float64) // key: "facilityID:skuID"
+	
 	adjustmentLines := make([]struct {
 		facilityID uuid.UUID
 		skuID      uuid.UUID
@@ -79,16 +82,26 @@ func (s *stockService) handleAdjustTransaction(ctx context.Context, companyID, u
 		facilityID := facilitySKU.FacilityID
 		skuID := facilitySKU.SkuId
 
-		// Get current on-hand stock
-		balance, err := s.repo.GetOrCreateBalance(ctx, tx, companyID, facilityID, skuID)
-		if err != nil {
-			tx.Rollback()
-			return nil, fmt.Errorf("failed to get balance: %w", err)
+		// Get current on-hand stock (with lock)
+		// Use map to ensure we only get balance once per facility_id + sku_id combination
+		balanceKey := fmt.Sprintf("%s:%s", facilityID.String(), skuID.String())
+		var systemQty float64
+		if initialQty, exists := initialBalances[balanceKey]; exists {
+			// Already fetched for this combination, use cached value
+			systemQty = initialQty
+		} else {
+			// First time seeing this combination, fetch and cache
+			balance, err := s.repo.GetOrCreateBalance(ctx, tx, companyID, facilityID, skuID)
+			if err != nil {
+				tx.Rollback()
+				return nil, fmt.Errorf("failed to get balance: %w", err)
+			}
+			systemQty = balance.OnHandQty
+			initialBalances[balanceKey] = systemQty
 		}
 
 		// Calculate difference
 		// For ADJUST, qty is interpreted as physical stock count
-		systemQty := balance.OnHandQty
 		physicalQty := lineReq.Qty
 		diff := physicalQty - systemQty
 
@@ -195,12 +208,13 @@ func (s *stockService) handleAdjustTransaction(ctx context.Context, companyID, u
 		}
 		linesIn = append(linesIn, line)
 
-		// Update balance
+		// Update balance - reload with lock to get latest value
 		balance, err := s.repo.GetOrCreateBalance(ctx, tx, companyID, adjLine.facilityID, adjLine.skuID)
 		if err != nil {
 			tx.Rollback()
 			return nil, fmt.Errorf("failed to get balance: %w", err)
 		}
+		// Add adjustment quantity
 		balance.OnHandQty += adjLine.qty
 		if err := s.repo.UpdateBalance(ctx, tx, balance); err != nil {
 			tx.Rollback()
@@ -220,7 +234,7 @@ func (s *stockService) handleAdjustTransaction(ctx context.Context, companyID, u
 		}
 		linesOut = append(linesOut, line)
 
-		// Update balance
+		// Update balance - reload with lock to get latest value
 		balance, err := s.repo.GetOrCreateBalance(ctx, tx, companyID, adjLine.facilityID, adjLine.skuID)
 		if err != nil {
 			tx.Rollback()
@@ -232,6 +246,7 @@ func (s *stockService) handleAdjustTransaction(ctx context.Context, companyID, u
 			return nil, fmt.Errorf("insufficient stock for adjustment: available %.2f, requested %.2f",
 				balance.OnHandQty, adjLine.qty)
 		}
+		// Subtract adjustment quantity
 		balance.OnHandQty -= adjLine.qty
 		if err := s.repo.UpdateBalance(ctx, tx, balance); err != nil {
 			tx.Rollback()
