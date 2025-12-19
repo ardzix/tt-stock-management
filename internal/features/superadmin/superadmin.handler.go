@@ -30,10 +30,12 @@ func NewSuperadminHandler(service SuperadminService, stockService stock.StockSer
 
 // ListStockAdjustments godoc
 // @Summary List stock adjustments (Superadmin)
-// @Description Show adjustment transactions (ADJUST_IN/ADJUST_OUT), optionally filtered by facility_sku. Includes before/after stock if present in notes
+// @Description Show adjustment transactions (ADJUST_IN/ADJUST_OUT), optionally filtered by company, facility_sku, or facility. Includes before/after stock if present in notes
 // @Tags Superadmin
 // @Produce json
 // @Security BearerAuth
+// @Param company_id query string false "Filter by Company ID" format(uuid)
+// @Param facility_id query string false "Filter by Facility ID" format(uuid)
 // @Param facility_sku_id query string false "Filter by Facility SKU ID" format(uuid)
 // @Param page query int false "Page number" default(1)
 // @Param limit query int false "Items per page" default(10)
@@ -58,9 +60,22 @@ func (h *SuperadminHandler) ListStockAdjustments(c *fiber.Ctx) error {
 		return helper.SendBadRequest(c, helper.FormatValidationError(err))
 	}
 
-	// For superadmin, if facility_sku_id is provided, resolve company_id from it
-	// If not provided, companyID will be uuid.Nil (global search)
+	// For superadmin, determine companyID filter:
+	// 1. If company_id query provided, use it
+	// 2. If facility_sku_id provided, resolve company_id from it (overrides query for safety)
+	// 3. Otherwise, companyID will be uuid.Nil (global search)
 	var companyID uuid.UUID
+
+	// Option 1: company_id from query
+	if req.CompanyID != "" {
+		parsed, err := uuid.Parse(req.CompanyID)
+		if err != nil {
+			return helper.SendBadRequest(c, "Invalid company_id")
+		}
+		companyID = parsed
+	}
+
+	// Option 2: override with company resolved from facility_sku_id (if provided)
 	if req.FacilitySKUID != "" {
 		db := config.GetDBConnection()
 		var companyIDStr string

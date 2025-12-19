@@ -22,6 +22,8 @@ func NewStockRepository(db *gorm.DB) StockRepository {
 // Using string for UUID fields to avoid GORM scan issues, then parse in service
 type AdjustmentRow struct {
 	TransactionID  string    `gorm:"column:transaction_id"`
+	CompanyID      string    `gorm:"column:company_id"`
+	CompanyName    string    `gorm:"column:company_name"`
 	TrxType        string    `gorm:"column:trx_type"`
 	TrxDate        time.Time `gorm:"column:trx_date"`
 	Qty            float64   `gorm:"column:qty"`
@@ -342,6 +344,8 @@ func (r *stockRepository) ListAdjustments(ctx context.Context, companyID uuid.UU
 		Table("stock_transactions st").
 		Select(`
 			st.id as transaction_id,
+			st.company_id as company_id,
+			COALESCE(c.name, '') as company_name,
 			st.trx_type,
 			st.trx_date,
 			stl.qty,
@@ -360,11 +364,17 @@ func (r *stockRepository) ListAdjustments(ctx context.Context, companyID uuid.UU
 		Joins("JOIN facilities f ON f.id = stl.facility_id").
 		Joins("JOIN skus s ON s.id = stl.sku_id AND s.deleted_at IS NULL").
 		Joins("JOIN users u ON u.id = st.created_by").
+		Joins("LEFT JOIN companies c ON c.id = st.company_id AND c.deleted_at IS NULL").
 		Where("st.trx_type IN (?)", []string{model.TrxTypeAdjustIn, model.TrxTypeAdjustOut})
 
 	// Filter by company if provided (for company-level endpoint)
 	if companyID != uuid.Nil {
 		base = base.Where("st.company_id = ?", companyID)
+	}
+
+	// Optional filter by facility (independent from facility_sku)
+	if facilityID != uuid.Nil {
+		base = base.Where("stl.facility_id = ?", facilityID)
 	}
 
 	// Filter by specific facility_sku if provided

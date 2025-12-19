@@ -2089,7 +2089,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Get adjustment transactions (ADJUST_IN/ADJUST_OUT), optionally filtered by facility_sku. Includes before/after stock if available in notes",
+                "description": "Get adjustment transactions (ADJUST_IN/ADJUST_OUT), optionally filtered by facility_sku or facility. Includes before/after stock if available in notes",
                 "produces": [
                     "application/json"
                 ],
@@ -2103,6 +2103,13 @@ const docTemplate = `{
                         "format": "uuid",
                         "description": "Filter by Facility SKU ID",
                         "name": "facility_sku_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Filter by Facility ID",
+                        "name": "facility_id",
                         "in": "query"
                     },
                     {
@@ -3299,7 +3306,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Show adjustment transactions (ADJUST_IN/ADJUST_OUT), optionally filtered by facility_sku. Includes before/after stock if present in notes",
+                "description": "Show adjustment transactions (ADJUST_IN/ADJUST_OUT), optionally filtered by company, facility_sku, or facility. Includes before/after stock if present in notes",
                 "produces": [
                     "application/json"
                 ],
@@ -3308,6 +3315,20 @@ const docTemplate = `{
                 ],
                 "summary": "List stock adjustments (Superadmin)",
                 "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Filter by Company ID",
+                        "name": "company_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Filter by Facility ID",
+                        "name": "facility_id",
+                        "in": "query"
+                    },
                     {
                         "type": "string",
                         "format": "uuid",

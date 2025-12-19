@@ -84,7 +84,11 @@ type OnHandStockRequest struct {
 
 type ListStockAdjustmentRequest struct {
 	FacilitySKUID string `query:"facility_sku_id" validate:"omitempty,uuid"`
-	Page          int    `query:"page"`
-	Limit         int    `query:"limit"`
+	FacilityID    string `query:"facility_id" validate:"omitempty,uuid"`
+	// CompanyID is only used in superadmin endpoint to filter by company.
+	// For company-level endpoint, company is taken from session and this field is ignored.
+	CompanyID string `query:"company_id" validate:"omitempty,uuid"`
+	Page      int    `query:"page"`
+	Limit     int    `query:"limit"`
 }
 
