@@ -13,10 +13,17 @@ type ImportService interface {
 }
 
 type ImportResult struct {
-	TotalRows     int      `json:"total_rows"`
-	SuccessRows   int      `json:"success_rows"`
-	FailedRows    int      `json:"failed_rows"`
-	Errors        []string `json:"errors,omitempty"`
-	SuccessDetail string   `json:"success_detail,omitempty"`
+	TotalRows     int         `json:"total_rows"`
+	SuccessRows   int         `json:"success_rows"`
+	FailedRows    int         `json:"failed_rows"`
+	Errors        []string    `json:"errors,omitempty"`
+	SuccessDetail string      `json:"success_detail,omitempty"`
+	RowReports    []RowReport `json:"row_reports,omitempty"`
 }
 
+type RowReport struct {
+	RowNumber int    `json:"row_number"`
+	Code      string `json:"code"`
+	Status    string `json:"status"` // "success" or "failed"
+	Reason    string `json:"reason,omitempty"`
+}

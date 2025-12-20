@@ -51,7 +51,8 @@ func (s *importService) ImportSKUAndFacilitySKU(ctx context.Context, companyID, 
 	}
 
 	result := &ImportResult{
-		Errors: make([]string, 0),
+		Errors:     make([]string, 0),
+		RowReports: make([]RowReport, 0),
 	}
 
 	tx := s.db.WithContext(ctx).Begin()
@@ -70,19 +71,33 @@ func (s *importService) ImportSKUAndFacilitySKU(ctx context.Context, companyID, 
 		}
 		if err != nil {
 			result.FailedRows++
-			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: failed to read: %v", lineNum, err))
+			errorMsg := fmt.Sprintf("failed to read: %v", err)
+			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: %s", lineNum, errorMsg))
+			result.RowReports = append(result.RowReports, RowReport{
+				RowNumber: lineNum,
+				Code:      "",
+				Status:    "failed",
+				Reason:    errorMsg,
+			})
 			continue
 		}
 
 		result.TotalRows++
 
+		skuCode := strings.TrimSpace(record[0])
+		
 		if len(record) < len(expectedHeader) {
 			result.FailedRows++
-			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: insufficient columns", lineNum))
+			errorMsg := "insufficient columns"
+			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: %s", lineNum, errorMsg))
+			result.RowReports = append(result.RowReports, RowReport{
+				RowNumber: lineNum,
+				Code:      skuCode,
+				Status:    "failed",
+				Reason:    errorMsg,
+			})
 			continue
 		}
-
-		skuCode := strings.TrimSpace(record[0])
 		skuName := strings.TrimSpace(record[1])
 		skuUnit := strings.TrimSpace(record[2])
 		skuDescription := strings.TrimSpace(record[3])
@@ -94,7 +109,14 @@ func (s *importService) ImportSKUAndFacilitySKU(ctx context.Context, companyID, 
 		// Validate required fields
 		if skuCode == "" || skuName == "" || skuUnit == "" || facilityCode == "" {
 			result.FailedRows++
-			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: missing required fields", lineNum))
+			errorMsg := "missing required fields"
+			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: %s", lineNum, errorMsg))
+			result.RowReports = append(result.RowReports, RowReport{
+				RowNumber: lineNum,
+				Code:      skuCode,
+				Status:    "failed",
+				Reason:    errorMsg,
+			})
 			continue
 		}
 
@@ -118,12 +140,26 @@ func (s *importService) ImportSKUAndFacilitySKU(ctx context.Context, companyID, 
 				}
 				if err := tx.Create(&sku).Error; err != nil {
 					result.FailedRows++
-					result.Errors = append(result.Errors, fmt.Sprintf("Line %d: failed to create SKU: %v", lineNum, err))
+					errorMsg := fmt.Sprintf("failed to create SKU: %v", err)
+					result.Errors = append(result.Errors, fmt.Sprintf("Line %d: %s", lineNum, errorMsg))
+					result.RowReports = append(result.RowReports, RowReport{
+						RowNumber: lineNum,
+						Code:      skuCode,
+						Status:    "failed",
+						Reason:    errorMsg,
+					})
 					continue
 				}
 			} else {
 				result.FailedRows++
-				result.Errors = append(result.Errors, fmt.Sprintf("Line %d: failed to query SKU: %v", lineNum, err))
+				errorMsg := fmt.Sprintf("failed to query SKU: %v", err)
+				result.Errors = append(result.Errors, fmt.Sprintf("Line %d: %s", lineNum, errorMsg))
+				result.RowReports = append(result.RowReports, RowReport{
+					RowNumber: lineNum,
+					Code:      skuCode,
+					Status:    "failed",
+					Reason:    errorMsg,
+				})
 				continue
 			}
 		} else {
@@ -138,7 +174,14 @@ func (s *importService) ImportSKUAndFacilitySKU(ctx context.Context, companyID, 
 				sku.DeletedAt = gorm.DeletedAt{} // Clear deleted_at to restore
 				if err := tx.Unscoped().Save(&sku).Error; err != nil {
 					result.FailedRows++
-					result.Errors = append(result.Errors, fmt.Sprintf("Line %d: failed to restore SKU: %v", lineNum, err))
+					errorMsg := fmt.Sprintf("failed to restore SKU: %v", err)
+					result.Errors = append(result.Errors, fmt.Sprintf("Line %d: %s", lineNum, errorMsg))
+					result.RowReports = append(result.RowReports, RowReport{
+						RowNumber: lineNum,
+						Code:      skuCode,
+						Status:    "failed",
+						Reason:    errorMsg,
+					})
 					continue
 				}
 			} else {
@@ -150,7 +193,14 @@ func (s *importService) ImportSKUAndFacilitySKU(ctx context.Context, companyID, 
 				// Status remains as is
 				if err := tx.Save(&sku).Error; err != nil {
 					result.FailedRows++
-					result.Errors = append(result.Errors, fmt.Sprintf("Line %d: failed to update SKU: %v", lineNum, err))
+					errorMsg := fmt.Sprintf("failed to update SKU: %v", err)
+					result.Errors = append(result.Errors, fmt.Sprintf("Line %d: %s", lineNum, errorMsg))
+					result.RowReports = append(result.RowReports, RowReport{
+						RowNumber: lineNum,
+						Code:      skuCode,
+						Status:    "failed",
+						Reason:    errorMsg,
+					})
 					continue
 				}
 			}
@@ -161,62 +211,100 @@ func (s *importService) ImportSKUAndFacilitySKU(ctx context.Context, companyID, 
 		err = tx.Where("company_id = ? AND code = ?", companyID, facilityCode).First(&facility).Error
 		if err != nil {
 			result.FailedRows++
-			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: facility with code '%s' not found", lineNum, facilityCode))
+			errorMsg := fmt.Sprintf("facility with code '%s' not found", facilityCode)
+			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: %s", lineNum, errorMsg))
+			result.RowReports = append(result.RowReports, RowReport{
+				RowNumber: lineNum,
+				Code:      skuCode,
+				Status:    "failed",
+				Reason:    errorMsg,
+			})
 			continue
 		}
 
-		// Check if FacilitySKU already exists (including deleted ones)
+		// Check if FacilitySKU already exists (not deleted)
 		var existingFacilitySKU model.FacilitySKU
-		err = tx.Unscoped().Where("company_id = ? AND facility_id = ? AND sku_id = ?", companyID, facility.ID, sku.ID).First(&existingFacilitySKU).Error
+		err = tx.Where("company_id = ? AND facility_id = ? AND sku_id = ? AND deleted_at IS NULL", companyID, facility.ID, sku.ID).First(&existingFacilitySKU).Error
 		if err == nil {
-			// FacilitySKU exists (may be deleted or not)
-			if existingFacilitySKU.DeletedAt.Valid {
+			// FacilitySKU already exists (not deleted) - fail import
+			result.FailedRows++
+			errorMsg := fmt.Sprintf("facility with code '%s' already exists", facilityCode)
+			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: %s", lineNum, errorMsg))
+			result.RowReports = append(result.RowReports, RowReport{
+				RowNumber: lineNum,
+				Code:      skuCode,
+				Status:    "failed",
+				Reason:    errorMsg,
+			})
+			continue
+		} else if errors.Is(err, gorm.ErrRecordNotFound) {
+			// Check if FacilitySKU exists but deleted (can be restored)
+			var deletedFacilitySKU model.FacilitySKU
+			errDeleted := tx.Unscoped().Where("company_id = ? AND facility_id = ? AND sku_id = ?", companyID, facility.ID, sku.ID).First(&deletedFacilitySKU).Error
+			if errDeleted == nil && deletedFacilitySKU.DeletedAt.Valid {
 				// FacilitySKU was deleted, restore it and update
-				existingFacilitySKU.Description = facilitySKUDescription
-				existingFacilitySKU.LowStockThreshold = lowThreshold
-				existingFacilitySKU.HighStockThreshold = highThreshold
-				existingFacilitySKU.Status = "active"
-				existingFacilitySKU.DeletedAt = gorm.DeletedAt{} // Clear deleted_at to restore
-				if err := tx.Unscoped().Save(&existingFacilitySKU).Error; err != nil {
+				deletedFacilitySKU.Description = facilitySKUDescription
+				deletedFacilitySKU.LowStockThreshold = lowThreshold
+				deletedFacilitySKU.HighStockThreshold = highThreshold
+				deletedFacilitySKU.Status = "active"
+				deletedFacilitySKU.DeletedAt = gorm.DeletedAt{} // Clear deleted_at to restore
+				if err := tx.Unscoped().Save(&deletedFacilitySKU).Error; err != nil {
 					result.FailedRows++
-					result.Errors = append(result.Errors, fmt.Sprintf("Line %d: failed to restore FacilitySKU: %v", lineNum, err))
+					errorMsg := fmt.Sprintf("failed to restore FacilitySKU: %v", err)
+					result.Errors = append(result.Errors, fmt.Sprintf("Line %d: %s", lineNum, errorMsg))
+					result.RowReports = append(result.RowReports, RowReport{
+						RowNumber: lineNum,
+						Code:      skuCode,
+						Status:    "failed",
+						Reason:    errorMsg,
+					})
 					continue
 				}
 			} else {
-				// Update existing (not deleted)
-				existingFacilitySKU.Description = facilitySKUDescription
-				existingFacilitySKU.LowStockThreshold = lowThreshold
-				existingFacilitySKU.HighStockThreshold = highThreshold
-				if err := tx.Save(&existingFacilitySKU).Error; err != nil {
+				// Create new FacilitySKU (doesn't exist even in deleted state)
+				facilitySKU := model.FacilitySKU{
+					ID:                 uuid.New(), // Generate ID explicitly
+					CompanyID:          companyID,
+					FacilityID:         facility.ID,
+					SkuId:              sku.ID,
+					Description:        facilitySKUDescription,
+					LowStockThreshold:  lowThreshold,
+					HighStockThreshold: highThreshold,
+					Status:             "active",
+				}
+				if err := tx.Create(&facilitySKU).Error; err != nil {
 					result.FailedRows++
-					result.Errors = append(result.Errors, fmt.Sprintf("Line %d: failed to update FacilitySKU: %v", lineNum, err))
+					errorMsg := fmt.Sprintf("failed to create FacilitySKU: %v", err)
+					result.Errors = append(result.Errors, fmt.Sprintf("Line %d: %s", lineNum, errorMsg))
+					result.RowReports = append(result.RowReports, RowReport{
+						RowNumber: lineNum,
+						Code:      skuCode,
+						Status:    "failed",
+						Reason:    errorMsg,
+					})
 					continue
 				}
 			}
-		} else if errors.Is(err, gorm.ErrRecordNotFound) {
-			// Create new FacilitySKU
-			facilitySKU := model.FacilitySKU{
-				ID:                 uuid.New(), // Generate ID explicitly
-				CompanyID:          companyID,
-				FacilityID:         facility.ID,
-				SkuId:              sku.ID,
-				Description:        facilitySKUDescription,
-				LowStockThreshold:  lowThreshold,
-				HighStockThreshold: highThreshold,
-				Status:             "active",
-			}
-			if err := tx.Create(&facilitySKU).Error; err != nil {
-				result.FailedRows++
-				result.Errors = append(result.Errors, fmt.Sprintf("Line %d: failed to create FacilitySKU: %v", lineNum, err))
-				continue
-			}
 		} else {
+			// Error querying FacilitySKU (unexpected error)
 			result.FailedRows++
-			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: failed to query FacilitySKU: %v", lineNum, err))
+			errorMsg := fmt.Sprintf("failed to query FacilitySKU: %v", err)
+			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: %s", lineNum, errorMsg))
+			result.RowReports = append(result.RowReports, RowReport{
+				RowNumber: lineNum,
+				Code:      skuCode,
+				Status:    "failed",
+				Reason:    errorMsg,
+			})
 			continue
 		}
 
 		result.SuccessRows++
+		result.RowReports = append(result.RowReports, RowReport{
+			RowNumber: lineNum,
+			Code:      skuCode,
+			Status:    "success",
+		})
 	}
 
 	if err := tx.Commit().Error; err != nil {
@@ -256,7 +344,8 @@ func (s *importService) ImportStockAdjustment(ctx context.Context, companyID, us
 	}
 
 	result := &ImportResult{
-		Errors: make([]string, 0),
+		Errors:     make([]string, 0),
+		RowReports: make([]RowReport, 0),
 	}
 
 	tx := s.db.WithContext(ctx).Begin()
@@ -271,6 +360,9 @@ func (s *importService) ImportStockAdjustment(ctx context.Context, companyID, us
 	initialBalances := make(map[string]float64) // key: "facilityID:skuID"
 	balanceObjects := make(map[string]*model.StockBalance) // key: "facilityID:skuID"
 	
+	// Track processed combinations to detect duplicates (facility_code + sku_code)
+	processedCombinations := make(map[string]int) // key: "facilityCode:skuCode", value: first row number
+	
 	var linesIn []model.StockTransactionLine
 	var linesOut []model.StockTransactionLine
 
@@ -283,20 +375,34 @@ func (s *importService) ImportStockAdjustment(ctx context.Context, companyID, us
 		}
 		if err != nil {
 			result.FailedRows++
-			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: failed to read: %v", lineNum, err))
+			errorMsg := fmt.Sprintf("failed to read: %v", err)
+			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: %s", lineNum, errorMsg))
+			result.RowReports = append(result.RowReports, RowReport{
+				RowNumber: lineNum,
+				Code:      "",
+				Status:    "failed",
+				Reason:    errorMsg,
+			})
 			continue
 		}
 
 		result.TotalRows++
 
-		if len(record) < len(expectedHeader) {
-			result.FailedRows++
-			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: insufficient columns", lineNum))
-			continue
-		}
-
 		facilityCode := strings.TrimSpace(record[0])
 		skuCode := strings.TrimSpace(record[1])
+		
+		if len(record) < len(expectedHeader) {
+			result.FailedRows++
+			errorMsg := "insufficient columns"
+			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: %s", lineNum, errorMsg))
+			result.RowReports = append(result.RowReports, RowReport{
+				RowNumber: lineNum,
+				Code:      skuCode,
+				Status:    "failed",
+				Reason:    errorMsg,
+			})
+			continue
+		}
 		qtyStr := strings.TrimSpace(record[2])
 		uom := strings.TrimSpace(record[3])
 		note := strings.TrimSpace(record[4])
@@ -305,7 +411,14 @@ func (s *importService) ImportStockAdjustment(ctx context.Context, companyID, us
 		// Validate required fields
 		if facilityCode == "" || skuCode == "" || qtyStr == "" || uom == "" {
 			result.FailedRows++
-			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: missing required fields", lineNum))
+			errorMsg := "missing required fields"
+			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: %s", lineNum, errorMsg))
+			result.RowReports = append(result.RowReports, RowReport{
+				RowNumber: lineNum,
+				Code:      skuCode,
+				Status:    "failed",
+				Reason:    errorMsg,
+			})
 			continue
 		}
 
@@ -313,7 +426,14 @@ func (s *importService) ImportStockAdjustment(ctx context.Context, companyID, us
 		qty, err := strconv.ParseFloat(qtyStr, 64)
 		if err != nil || qty <= 0 {
 			result.FailedRows++
-			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: invalid quantity", lineNum))
+			errorMsg := "invalid quantity"
+			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: %s", lineNum, errorMsg))
+			result.RowReports = append(result.RowReports, RowReport{
+				RowNumber: lineNum,
+				Code:      skuCode,
+				Status:    "failed",
+				Reason:    errorMsg,
+			})
 			continue
 		}
 
@@ -322,7 +442,14 @@ func (s *importService) ImportStockAdjustment(ctx context.Context, companyID, us
 		err = tx.Where("company_id = ? AND code = ?", companyID, facilityCode).First(&facility).Error
 		if err != nil {
 			result.FailedRows++
-			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: facility with code '%s' not found", lineNum, facilityCode))
+			errorMsg := fmt.Sprintf("facility with code '%s' not found", facilityCode)
+			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: %s", lineNum, errorMsg))
+			result.RowReports = append(result.RowReports, RowReport{
+				RowNumber: lineNum,
+				Code:      skuCode,
+				Status:    "failed",
+				Reason:    errorMsg,
+			})
 			continue
 		}
 
@@ -331,9 +458,35 @@ func (s *importService) ImportStockAdjustment(ctx context.Context, companyID, us
 		err = tx.Where("sku_code = ? AND deleted_at IS NULL", skuCode).First(&sku).Error
 		if err != nil {
 			result.FailedRows++
-			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: SKU with code '%s' not found", lineNum, skuCode))
+			errorMsg := fmt.Sprintf("SKU with code '%s' not found", skuCode)
+			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: %s", lineNum, errorMsg))
+			result.RowReports = append(result.RowReports, RowReport{
+				RowNumber: lineNum,
+				Code:      skuCode,
+				Status:    "failed",
+				Reason:    errorMsg,
+			})
 			continue
 		}
+
+		// Check for duplicate combination (facility_code + sku_code)
+		combinationKey := fmt.Sprintf("%s:%s", facilityCode, skuCode)
+		if firstRowNum, exists := processedCombinations[combinationKey]; exists {
+			// Duplicate combination found - fail this row
+			result.FailedRows++
+			errorMsg := fmt.Sprintf("duplicate combination (facility_code: '%s', sku_code: '%s') already processed at row %d", facilityCode, skuCode, firstRowNum)
+			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: %s", lineNum, errorMsg))
+			result.RowReports = append(result.RowReports, RowReport{
+				RowNumber: lineNum,
+				Code:      skuCode,
+				Status:    "failed",
+				Reason:    errorMsg,
+			})
+			continue
+		}
+
+		// Mark this combination as processed
+		processedCombinations[combinationKey] = lineNum
 
 		// Get or cache initial balance (only fetch once per facility_id + sku_id combination)
 		balanceKey := fmt.Sprintf("%s:%s", facility.ID.String(), sku.ID.String())
@@ -359,12 +512,26 @@ func (s *importService) ImportStockAdjustment(ctx context.Context, companyID, us
 					}
 					if err := tx.Create(&balance).Error; err != nil {
 						result.FailedRows++
-						result.Errors = append(result.Errors, fmt.Sprintf("Line %d: failed to create stock balance: %v", lineNum, err))
+						errorMsg := fmt.Sprintf("failed to create stock balance: %v", err)
+						result.Errors = append(result.Errors, fmt.Sprintf("Line %d: %s", lineNum, errorMsg))
+						result.RowReports = append(result.RowReports, RowReport{
+							RowNumber: lineNum,
+							Code:      skuCode,
+							Status:    "failed",
+							Reason:    errorMsg,
+						})
 						continue
 					}
 				} else {
 					result.FailedRows++
-					result.Errors = append(result.Errors, fmt.Sprintf("Line %d: failed to query stock balance: %v", lineNum, err))
+					errorMsg := fmt.Sprintf("failed to query stock balance: %v", err)
+					result.Errors = append(result.Errors, fmt.Sprintf("Line %d: %s", lineNum, errorMsg))
+					result.RowReports = append(result.RowReports, RowReport{
+						RowNumber: lineNum,
+						Code:      skuCode,
+						Status:    "failed",
+						Reason:    errorMsg,
+					})
 					continue
 				}
 			}
@@ -380,6 +547,11 @@ func (s *importService) ImportStockAdjustment(ctx context.Context, companyID, us
 		// Tidak ada perubahan stok
 		if diff == 0 {
 			result.SuccessRows++
+			result.RowReports = append(result.RowReports, RowReport{
+				RowNumber: lineNum,
+				Code:      skuCode,
+				Status:    "success",
+			})
 			continue
 		}
 
@@ -403,7 +575,14 @@ func (s *importService) ImportStockAdjustment(ctx context.Context, companyID, us
 			absDiff := -diff
 			if stockBalance.OnHandQty < absDiff {
 				result.FailedRows++
-				result.Errors = append(result.Errors, fmt.Sprintf("Line %d: insufficient stock for adjustment: available %.2f, physical %.2f", lineNum, stockBalance.OnHandQty, physicalQty))
+				errorMsg := fmt.Sprintf("insufficient stock for adjustment: available %.2f, physical %.2f", stockBalance.OnHandQty, physicalQty)
+				result.Errors = append(result.Errors, fmt.Sprintf("Line %d: %s", lineNum, errorMsg))
+				result.RowReports = append(result.RowReports, RowReport{
+					RowNumber: lineNum,
+					Code:      skuCode,
+					Status:    "failed",
+					Reason:    errorMsg,
+				})
 				continue
 			}
 
@@ -421,11 +600,23 @@ func (s *importService) ImportStockAdjustment(ctx context.Context, companyID, us
 
 		if err := tx.Save(stockBalance).Error; err != nil {
 			result.FailedRows++
-			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: failed to update stock balance: %v", lineNum, err))
+			errorMsg := fmt.Sprintf("failed to update stock balance: %v", err)
+			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: %s", lineNum, errorMsg))
+			result.RowReports = append(result.RowReports, RowReport{
+				RowNumber: lineNum,
+				Code:      skuCode,
+				Status:    "failed",
+				Reason:    errorMsg,
+			})
 			continue
 		}
 
 		result.SuccessRows++
+		result.RowReports = append(result.RowReports, RowReport{
+			RowNumber: lineNum,
+			Code:      skuCode,
+			Status:    "success",
+		})
 	}
 
 	if result.SuccessRows == 0 {
