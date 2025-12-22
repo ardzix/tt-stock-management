@@ -4,6 +4,7 @@ import (
 	"StockManagementServer/internal/model"
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -225,10 +226,9 @@ func (r *stockRepository) ListOnHandStock(ctx context.Context, companyID uuid.UU
 	var queryResults []onHandStockQueryResult
 	var total int64
 
-	// Build base query dengan subquery untuk last_movement
-	query := r.db.WithContext(ctx).
-		Table("stock_balances").
-		Select(`
+	// Build base query using Raw SQL with subquery to properly filter by calculated status
+	baseQuery := `
+		SELECT 
 			skus.sku_code,
 			skus.name as sku_name,
 			COALESCE(skus.category, '') as category,
@@ -239,8 +239,11 @@ func (r *stockRepository) ListOnHandStock(ctx context.Context, companyID uuid.UU
 			COALESCE(facility_skus.high_stock_threshold, 0) as max_stock,
 			CASE 
 				WHEN stock_balances.on_hand_qty = 0 THEN 'out_of_stock'
-				WHEN stock_balances.on_hand_qty <= COALESCE(facility_skus.low_stock_threshold, 0) THEN 'low'
-				WHEN COALESCE(facility_skus.high_stock_threshold, 0) > 0 AND stock_balances.on_hand_qty > COALESCE(facility_skus.high_stock_threshold, 0) THEN 'overstock'
+				WHEN stock_balances.on_hand_qty > 0 
+					AND COALESCE(facility_skus.low_stock_threshold, 0) > 0 
+					AND stock_balances.on_hand_qty <= COALESCE(facility_skus.low_stock_threshold, 0) THEN 'low'
+				WHEN COALESCE(facility_skus.high_stock_threshold, 0) > 0 
+					AND stock_balances.on_hand_qty > COALESCE(facility_skus.high_stock_threshold, 0) THEN 'overstock'
 				ELSE 'available'
 			END as status,
 			(
@@ -254,37 +257,46 @@ func (r *stockRepository) ListOnHandStock(ctx context.Context, companyID uuid.UU
 			stock_balances.facility_id,
 			facilities.name as facility_name,
 			COALESCE(facility_skus.id, '00000000-0000-0000-0000-000000000000'::uuid) as facility_sku_id,
-			stock_balances.sku_id
-		`).
-		Joins("JOIN facilities ON facilities.id = stock_balances.facility_id").
-		Joins("JOIN skus ON skus.id = stock_balances.sku_id AND skus.deleted_at IS NULL").
-		Joins("LEFT JOIN facility_skus ON facility_skus.facility_id = stock_balances.facility_id AND facility_skus.sku_id = stock_balances.sku_id AND facility_skus.deleted_at IS NULL").
-		Where("stock_balances.company_id = ?", companyID)
+			stock_balances.sku_id,
+			stock_balances.updated_at
+		FROM stock_balances
+		JOIN facilities ON facilities.id = stock_balances.facility_id
+		JOIN skus ON skus.id = stock_balances.sku_id AND skus.deleted_at IS NULL
+		LEFT JOIN facility_skus ON facility_skus.facility_id = stock_balances.facility_id 
+			AND facility_skus.sku_id = stock_balances.sku_id 
+			AND facility_skus.deleted_at IS NULL
+		WHERE stock_balances.company_id = $1
+	`
 
+	args := []interface{}{companyID}
+	argIndex := 2
+
+	// Apply filters
 	if req.FacilityID != "" {
 		facilityID, _ := uuid.Parse(req.FacilityID)
-		query = query.Where("stock_balances.facility_id = ?", facilityID)
+		baseQuery += fmt.Sprintf(" AND stock_balances.facility_id = $%d", argIndex)
+		args = append(args, facilityID)
+		argIndex++
 	}
 
 	if req.SKUID != "" {
 		skuID, _ := uuid.Parse(req.SKUID)
-		query = query.Where("stock_balances.sku_id = ?", skuID)
+		baseQuery += fmt.Sprintf(" AND stock_balances.sku_id = $%d", argIndex)
+		args = append(args, skuID)
+		argIndex++
 	}
 
+	// Build WHERE clause for status filter (will be applied to subquery)
+	statusWhere := ""
 	if req.Status != "" {
-		switch req.Status {
-		case "out_of_stock":
-			query = query.Where("stock_balances.on_hand_qty = 0")
-		case "low":
-			query = query.Where("stock_balances.on_hand_qty > 0 AND stock_balances.on_hand_qty <= COALESCE(facility_skus.low_stock_threshold, 0)")
-		case "overstock":
-			query = query.Where("COALESCE(facility_skus.high_stock_threshold, 0) > 0 AND stock_balances.on_hand_qty > COALESCE(facility_skus.high_stock_threshold, 0)")
-		case "available":
-			query = query.Where("stock_balances.on_hand_qty > COALESCE(facility_skus.low_stock_threshold, 0) AND (COALESCE(facility_skus.high_stock_threshold, 0) = 0 OR stock_balances.on_hand_qty <= COALESCE(facility_skus.high_stock_threshold, 0))")
-		}
+		statusWhere = fmt.Sprintf(" WHERE status = $%d", argIndex)
+		args = append(args, req.Status)
+		argIndex++
 	}
 
-	if err := query.Count(&total).Error; err != nil {
+	// Count query using subquery
+	countSQL := fmt.Sprintf("SELECT COUNT(*) FROM (%s) as stock_data%s", baseQuery, statusWhere)
+	if err := r.db.WithContext(ctx).Raw(countSQL, args...).Scan(&total).Error; err != nil {
 		return nil, 0, err
 	}
 
@@ -296,7 +308,13 @@ func (r *stockRepository) ListOnHandStock(ctx context.Context, companyID uuid.UU
 	}
 
 	offset := (req.Page - 1) * req.Limit
-	err := query.Offset(offset).Limit(req.Limit).Order("stock_balances.updated_at DESC").Scan(&queryResults).Error
+
+	// Main query with pagination
+	mainSQL := fmt.Sprintf("SELECT * FROM (%s) as stock_data%s ORDER BY stock_data.updated_at DESC LIMIT $%d OFFSET $%d", 
+		baseQuery, statusWhere, argIndex, argIndex+1)
+	args = append(args, req.Limit, offset)
+	
+	err := r.db.WithContext(ctx).Raw(mainSQL, args...).Scan(&queryResults).Error
 	if err != nil {
 		return nil, 0, err
 	}
