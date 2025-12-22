@@ -9,12 +9,13 @@ import (
 
 // User responses
 type UserSummaryResponse struct {
-	ID           uuid.UUID `json:"id"`
-	Email        string    `json:"email"`
-	FirstName    string    `json:"first_name"`
-	LastName     string    `json:"last_name"`
-	IsSuperadmin bool      `json:"is_superadmin"`
-	CreatedAt    time.Time `json:"created_at"`
+	ID           uuid.UUID  `json:"id"`
+	Email        string     `json:"email"`
+	FirstName    string     `json:"first_name"`
+	LastName     string     `json:"last_name"`
+	IsSuperadmin bool       `json:"is_superadmin"`
+	Companies    []SimpleRef `json:"companies,omitempty"`
+	CreatedAt    time.Time  `json:"created_at"`
 }
 
 type UserDetailResponse struct {
@@ -255,7 +256,7 @@ type CompanyTransactionSummary struct {
 
 // Helper functions
 func ToUserSummaryResponse(u *model.User) UserSummaryResponse {
-	return UserSummaryResponse{
+	resp := UserSummaryResponse{
 		ID:           u.ID,
 		Email:        u.Email,
 		FirstName:    u.FirstName,
@@ -263,6 +264,21 @@ func ToUserSummaryResponse(u *model.User) UserSummaryResponse {
 		IsSuperadmin: u.IsSuperadmin,
 		CreatedAt:    u.CreatedAt,
 	}
+
+	// Populate companies list
+	if len(u.UserCompanies) > 0 {
+		resp.Companies = make([]SimpleRef, 0, len(u.UserCompanies))
+		for _, uc := range u.UserCompanies {
+			if uc.Company != nil {
+				resp.Companies = append(resp.Companies, SimpleRef{
+					ID:   uc.Company.ID,
+					Name: uc.Company.Name,
+				})
+			}
+		}
+	}
+
+	return resp
 }
 
 func ToUserDetailResponse(u *model.User) *UserDetailResponse {

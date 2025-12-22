@@ -24,15 +24,48 @@ func (r *superadminRepository) ListAllUsers(ctx context.Context, req *ListUsersR
 	var total int64
 
 	query := r.db.WithContext(ctx).Model(&model.User{}).
-		Where("deleted_at IS NULL")
+		Where("users.deleted_at IS NULL")
+
+	var companyID uuid.UUID
+	hasCompanyFilter := false
+
+	// Filter by company_id if provided
+	if req.CompanyID != "" {
+		var err error
+		companyID, err = uuid.Parse(req.CompanyID)
+		if err != nil {
+			return nil, 0, err
+		}
+		hasCompanyFilter = true
+		query = query.
+			Joins("INNER JOIN user_companies ON user_companies.user_id = users.id").
+			Where("user_companies.company_id = ? AND user_companies.deleted_at IS NULL", companyID).
+			Group("users.id")
+	}
 
 	if req.Search != "" {
 		searchPattern := "%" + req.Search + "%"
-		query = query.Where("email ILIKE ? OR first_name ILIKE ? OR last_name ILIKE ?", searchPattern, searchPattern, searchPattern)
+		query = query.Where("users.email ILIKE ? OR users.first_name ILIKE ? OR users.last_name ILIKE ?", searchPattern, searchPattern, searchPattern)
 	}
 
-	if err := query.Count(&total).Error; err != nil {
-		return nil, 0, err
+	// For count, we need to handle Group differently
+	if hasCompanyFilter {
+		// Use subquery to count distinct users when Group is used
+		countQuery := r.db.WithContext(ctx).Model(&model.User{}).
+			Where("users.deleted_at IS NULL").
+			Joins("INNER JOIN user_companies ON user_companies.user_id = users.id").
+			Where("user_companies.company_id = ? AND user_companies.deleted_at IS NULL", companyID)
+		if req.Search != "" {
+			searchPattern := "%" + req.Search + "%"
+			countQuery = countQuery.Where("users.email ILIKE ? OR users.first_name ILIKE ? OR users.last_name ILIKE ?", searchPattern, searchPattern, searchPattern)
+		}
+		if err := countQuery.Distinct("users.id").Count(&total).Error; err != nil {
+			return nil, 0, err
+		}
+	} else {
+		if err := query.Count(&total).Error; err != nil {
+			return nil, 0, err
+		}
 	}
 
 	page := req.Page
@@ -45,7 +78,9 @@ func (r *superadminRepository) ListAllUsers(ctx context.Context, req *ListUsersR
 	}
 	offset := (page - 1) * limit
 
-	err := query.Order("created_at DESC").
+	err := query.
+		Preload("UserCompanies.Company").
+		Order("users.created_at DESC").
 		Limit(limit).
 		Offset(offset).
 		Find(&users).Error

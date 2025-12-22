@@ -2,9 +2,10 @@ package superadmin
 
 // User management requests
 type ListUsersRequest struct {
-	Search string `query:"search"` // Search by email, first name, or last name
-	Page   int    `query:"page"`
-	Limit  int    `query:"limit"`
+	Search    string `query:"search"`     // Search by email, first name, or last name
+	CompanyID string `query:"company_id"` // Filter by company ID (optional UUID)
+	Page      int    `query:"page"`
+	Limit     int    `query:"limit"`
 }
 
 type CreateUserRequest struct {

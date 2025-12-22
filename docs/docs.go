@@ -3554,6 +3554,13 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Filter by company ID",
+                        "name": "company_id",
+                        "in": "query"
+                    },
+                    {
                         "type": "integer",
                         "default": 1,
                         "description": "Page number",
@@ -5797,6 +5804,12 @@ const docTemplate = `{
                 "failed_rows": {
                     "type": "integer"
                 },
+                "row_reports": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/importdata.RowReport"
+                    }
+                },
                 "success_detail": {
                     "type": "string"
                 },
@@ -5805,6 +5818,24 @@ const docTemplate = `{
                 },
                 "total_rows": {
                     "type": "integer"
+                }
+            }
+        },
+        "importdata.RowReport": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "row_number": {
+                    "type": "integer"
+                },
+                "status": {
+                    "description": "\"success\" or \"failed\"",
+                    "type": "string"
                 }
             }
         },
@@ -5939,6 +5970,17 @@ const docTemplate = `{
                 "unit": {
                     "type": "string",
                     "maxLength": 50
+                }
+            }
+        },
+        "stock.AdjustmentCompany": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
                 }
             }
         },
@@ -6177,6 +6219,9 @@ const docTemplate = `{
             "properties": {
                 "adjustment": {
                     "type": "number"
+                },
+                "company": {
+                    "$ref": "#/definitions/stock.AdjustmentCompany"
                 },
                 "created_by": {
                     "$ref": "#/definitions/stock.AdjustmentUser"

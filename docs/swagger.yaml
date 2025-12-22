@@ -508,12 +508,28 @@ definitions:
         type: array
       failed_rows:
         type: integer
+      row_reports:
+        items:
+          $ref: '#/definitions/importdata.RowReport'
+        type: array
       success_detail:
         type: string
       success_rows:
         type: integer
       total_rows:
         type: integer
+    type: object
+  importdata.RowReport:
+    properties:
+      code:
+        type: string
+      reason:
+        type: string
+      row_number:
+        type: integer
+      status:
+        description: '"success" or "failed"'
+        type: string
     type: object
   permission.Permission:
     properties:
@@ -605,6 +621,13 @@ definitions:
     - name
     - status
     - unit
+    type: object
+  stock.AdjustmentCompany:
+    properties:
+      id:
+        type: string
+      name:
+        type: string
     type: object
   stock.AdjustmentFacility:
     properties:
@@ -767,6 +790,8 @@ definitions:
     properties:
       adjustment:
         type: number
+      company:
+        $ref: '#/definitions/stock.AdjustmentCompany'
       created_by:
         $ref: '#/definitions/stock.AdjustmentUser'
       facility:
@@ -3822,6 +3847,11 @@ paths:
       - description: Search by email, first name, or last name
         in: query
         name: search
+        type: string
+      - description: Filter by company ID
+        format: uuid
+        in: query
+        name: company_id
         type: string
       - default: 1
         description: Page number

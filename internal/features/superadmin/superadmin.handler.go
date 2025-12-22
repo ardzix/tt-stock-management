@@ -112,6 +112,7 @@ func (h *SuperadminHandler) ListStockAdjustments(c *fiber.Ctx) error {
 // @Produce json
 // @Security BearerAuth
 // @Param search query string false "Search by email, first name, or last name"
+// @Param company_id query string false "Filter by company ID" format(uuid)
 // @Param page query int false "Page number" default(1)
 // @Param limit query int false "Items per page" default(10)
 // @Success 200 {object} helper.Response{data=ListUsersResponse}
@@ -123,6 +124,13 @@ func (h *SuperadminHandler) ListUsers(c *fiber.Ctx) error {
 	var req ListUsersRequest
 	if err := c.QueryParser(&req); err != nil {
 		return helper.SendBadRequest(c, "Invalid query parameters")
+	}
+
+	// Validate company_id if provided
+	if req.CompanyID != "" {
+		if _, err := uuid.Parse(req.CompanyID); err != nil {
+			return helper.SendBadRequest(c, "Invalid company_id format")
+		}
 	}
 
 	result, err := h.service.ListUsers(c.Context(), &req)
