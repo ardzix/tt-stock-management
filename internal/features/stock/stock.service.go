@@ -102,7 +102,11 @@ func (s *stockService) handleAdjustTransaction(ctx context.Context, companyID, u
 
 		// Calculate difference
 		// For ADJUST, qty is interpreted as physical stock count
-		physicalQty := lineReq.Qty
+		if lineReq.Qty == nil {
+			tx.Rollback()
+			return nil, fmt.Errorf("qty is required")
+		}
+		physicalQty := *lineReq.Qty
 		diff := physicalQty - systemQty
 
 		// Skip if no difference
@@ -443,10 +447,15 @@ func (s *stockService) CreateTransaction(ctx context.Context, companyID, userID 
 		facilityID := facilitySKU.FacilityID
 		skuID := facilitySKU.SkuId
 
-		// Validate qty is provided for IN/OUT/ADJUST_IN/ADJUST_OUT
-		if lineReq.Qty <= 0 {
+		// Validate qty: for IN/OUT/ADJUST_IN/ADJUST_OUT, qty must be > 0
+		// (ADJUST type is handled separately in handleAdjustTransaction and can have qty = 0)
+		if lineReq.Qty == nil {
 			tx.Rollback()
-			return nil, fmt.Errorf("qty is required and must be greater than 0 for transaction type %s", req.TrxType)
+			return nil, fmt.Errorf("qty is required")
+		}
+		if *lineReq.Qty <= 0 {
+			tx.Rollback()
+			return nil, fmt.Errorf("qty must be greater than 0 for transaction type %s", req.TrxType)
 		}
 
 		// Get UOM from request, or fallback to SKU.Unit if not provided
@@ -473,7 +482,7 @@ func (s *stockService) CreateTransaction(ctx context.Context, companyID, userID 
 		line := model.StockTransactionLine{
 			FacilityID: facilityID,
 			SkuId:      skuID,
-			Qty:        lineReq.Qty,
+			Qty:        *lineReq.Qty,
 			UOM:        uom,
 			Note:       lineReq.Note,
 		}
@@ -487,15 +496,15 @@ func (s *stockService) CreateTransaction(ctx context.Context, companyID, userID 
 		}
 
 		if isInbound {
-			balance.OnHandQty += lineReq.Qty
+			balance.OnHandQty += *lineReq.Qty
 		} else {
 			// Check if sufficient stock for outbound
-			if balance.OnHandQty < lineReq.Qty {
+			if balance.OnHandQty < *lineReq.Qty {
 				tx.Rollback()
 				return nil, fmt.Errorf("insufficient stock for facility SKU %s: available %.2f, requested %.2f",
-					lineReq.FacilitySKUID, balance.OnHandQty, lineReq.Qty)
+					lineReq.FacilitySKUID, balance.OnHandQty, *lineReq.Qty)
 			}
-			balance.OnHandQty -= lineReq.Qty
+			balance.OnHandQty -= *lineReq.Qty
 		}
 
 		if err := s.repo.UpdateBalance(ctx, tx, balance); err != nil {

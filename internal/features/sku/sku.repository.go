@@ -90,13 +90,25 @@ func (r *skuRepository) Delete(ctx context.Context, id uuid.UUID) error {
 }
 
 // HasStock checks if SKU has any stock in any facility for the given company
+// Returns true if there is any stock balance with on_hand_qty > 0
+// Note: on_hand_qty = 0 is considered as no stock, so SKU can be deleted
+// Using ROUND to handle potential floating point precision issues
 func (r *skuRepository) HasStock(ctx context.Context, skuID uuid.UUID, companyID uuid.UUID) (bool, error) {
 	var count int64
-	// Use snake_case column names (PostgreSQL convention)
-	// GORM will map these correctly in production with PostgreSQL
-	err := r.db.WithContext(ctx).Model(&model.StockBalance{}).
-		Where("sku_id = ? AND company_id = ? AND on_hand_qty > 0", skuID, companyID).
-		Count(&count).Error
+	// Check if there is any stock balance with on_hand_qty > 0
+	// Using ROUND(on_hand_qty, 2) > 0 to handle decimal precision correctly
+	// This ensures that 0.00 is treated as 0, not as having stock
+	err := r.db.WithContext(ctx).Raw(`
+		SELECT COUNT(*) 
+		FROM stock_balances 
+		WHERE sku_id = ? 
+			AND company_id = ? 
+			AND ROUND(on_hand_qty, 2) > 0
+	`, skuID, companyID).Scan(&count).Error
 
-	return count > 0, err
+	if err != nil {
+		return false, err
+	}
+
+	return count > 0, nil
 }

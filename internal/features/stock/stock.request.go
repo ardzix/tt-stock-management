@@ -6,10 +6,10 @@ import (
 )
 
 type StockLineRequest struct {
-	FacilitySKUID string  `json:"facility_sku_id" validate:"required,uuid"`
-	Qty           float64 `json:"qty" validate:"required,gt=0"` // For IN/OUT: transaction qty. For ADJUST: physical stock count
-	UOM           string  `json:"uom" validate:"omitempty,max=50"` // Optional: will use SKU.Unit if not provided
-	Note          string  `json:"note"`
+	FacilitySKUID string   `json:"facility_sku_id" validate:"required,uuid"`
+	Qty           *float64 `json:"qty" validate:"required,gte=0"` // For IN/OUT: transaction qty (must be > 0). For ADJUST: physical stock count (can be 0)
+	UOM           string   `json:"uom" validate:"omitempty,max=50"` // Optional: will use SKU.Unit if not provided
+	Note          string   `json:"note"`
 }
 
 type CreateStockTransactionRequest struct {

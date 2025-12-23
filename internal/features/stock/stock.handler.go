@@ -66,12 +66,27 @@ func (h *StockHandler) CreateTransaction(c *fiber.Ctx) error {
 		if !validTypes[req.TrxType] {
 			return helper.SendBadRequest(c, fmt.Sprintf("trx_type must be one of: IN, OUT, ADJUST, ADJUST_IN, ADJUST_OUT (got: %s)", req.TrxType))
 		}
-
-		// qty is always required (for IN/OUT it's transaction qty, for ADJUST it's physical count)
 	}
 
 	if err := h.validate.Struct(&req); err != nil {
 		return helper.SendBadRequest(c, helper.FormatValidationError(err))
+	}
+
+	// Validate qty based on transaction type
+	// For ADJUST: qty can be 0 (physical count can be 0)
+	// For IN/OUT/ADJUST_IN/ADJUST_OUT: qty must be > 0
+	for i, line := range req.Lines {
+		if line.Qty == nil {
+			return helper.SendBadRequest(c, fmt.Sprintf("qty is required (line %d)", i+1))
+		}
+		// Check if qty is negative
+		if *line.Qty < 0 {
+			return helper.SendBadRequest(c, fmt.Sprintf("qty cannot be negative (line %d)", i+1))
+		}
+		// For non-ADJUST types, qty must be > 0
+		if req.TrxType != "ADJUST" && *line.Qty <= 0 {
+			return helper.SendBadRequest(c, fmt.Sprintf("qty must be greater than 0 for transaction type %s (line %d)", req.TrxType, i+1))
+		}
 	}
 
 	idempotencyKey := c.Get("X-Idempotency-Key", "")

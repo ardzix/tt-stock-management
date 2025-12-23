@@ -549,7 +549,7 @@ func (r *superadminRepository) ListStockOnHand(ctx context.Context, filter *List
 			) as last_movement
 		FROM stock_balances
 		JOIN skus ON skus.id = stock_balances.sku_id AND skus.deleted_at IS NULL
-		LEFT JOIN facility_skus ON facility_skus.facility_id = stock_balances.facility_id 
+		INNER JOIN facility_skus ON facility_skus.facility_id = stock_balances.facility_id 
 			AND facility_skus.sku_id = stock_balances.sku_id 
 			AND facility_skus.deleted_at IS NULL
 		WHERE 1=1
