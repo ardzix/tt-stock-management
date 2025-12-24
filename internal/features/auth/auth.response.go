@@ -50,6 +50,7 @@ type GetSessionResponse struct {
 type CurrentCompany struct {
 	ID   uuid.UUID `json:"id"`
 	Name string    `json:"name"`
+	Logo string    `json:"logo,omitempty"`
 }
 
 type Role struct {
@@ -106,6 +107,7 @@ func NewGetSessionResponse(user *model.User, sessions []*SessionResponse, compan
 		response.CurrentCompany = &CurrentCompany{
 			ID:   company.ID,
 			Name: company.Name,
+			Logo: company.Logo,
 		}
 	}
 
