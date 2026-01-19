@@ -180,7 +180,7 @@ staging-migration:
   dependencies:
     - staging
   script:
-    - docker compose exec -T --user root application go run . db migrate
+    - docker compose exec -T --user root application ./stock-management db migrate
   tags:
     - staging-gcp
   only:
@@ -203,7 +203,7 @@ pre-production-migration:
     GIT_STRATEGY: none
     ENVI: pre-production
   script:
-    - docker compose exec -T --user root application go run . db migrate
+    - docker compose exec -T --user root application ./stock-management db migrate
   tags:
     - preprod-gcp
   only:
@@ -224,7 +224,7 @@ production-migration:
   dependencies:
     - production
   script:
-    - docker compose exec -T --user root application go run . db migrate
+    - docker compose exec -T --user root application ./stock-management db migrate
   tags:
     - production-gcp
   only:
@@ -244,7 +244,7 @@ staging-seeder:
   dependencies:
     - staging
   script:
-    - docker compose exec -T --user root application go run . db seed
+    - docker compose exec -T --user root application ./stock-management db seed
   tags:
     - staging-gcp
   only:
