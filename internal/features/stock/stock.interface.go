@@ -3,6 +3,7 @@ package stock
 import (
 	"StockManagementServer/internal/model"
 	"context"
+	"mime/multipart"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -20,6 +21,11 @@ type StockRepository interface {
 	UpdateBalance(ctx context.Context, tx *gorm.DB, balance *model.StockBalance) error
 	ListOnHandStock(ctx context.Context, companyID uuid.UUID, req *OnHandStockRequest) ([]OnHandStockResponse, int64, error)
 
+	// Attachments
+	CreateAttachments(ctx context.Context, attachments []model.StockTransactionAttachment) error
+	ListAttachmentsByTransactionID(ctx context.Context, transactionID uuid.UUID, companyID uuid.UUID) ([]model.StockTransactionAttachment, error)
+	FindAttachmentByID(ctx context.Context, id uuid.UUID, companyID uuid.UUID) (*model.StockTransactionAttachment, error)
+
 	BeginTx(ctx context.Context) *gorm.DB
 }
 
@@ -29,4 +35,9 @@ type StockService interface {
 	ListTransactions(ctx context.Context, companyID uuid.UUID, req *ListStockTransactionRequest) (*ListStockTransactionResponse, error)
 	ListOnHandStock(ctx context.Context, companyID uuid.UUID, req *OnHandStockRequest) (*ListOnHandStockResponse, error)
 	ListAdjustments(ctx context.Context, companyID uuid.UUID, req *ListStockAdjustmentRequest) (*ListStockAdjustmentResponse, error)
+
+	// Attachments
+	UploadAttachments(ctx context.Context, companyID, userID, transactionID uuid.UUID, files []*multipart.FileHeader) ([]StockTransactionAttachmentResponse, error)
+	ListAttachments(ctx context.Context, companyID, transactionID uuid.UUID) ([]StockTransactionAttachmentResponse, error)
+	GetAttachmentContent(ctx context.Context, companyID uuid.UUID, attachmentID uuid.UUID) (*StockTransactionAttachmentContent, error)
 }

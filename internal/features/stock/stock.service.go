@@ -8,12 +8,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
-	"time"
+	"os"
 	"regexp"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/google/uuid"
+	"mime/multipart"
 )
 
 type stockService struct {
@@ -531,6 +533,148 @@ func (s *stockService) CreateTransaction(ctx context.Context, companyID, userID 
 	}
 
 	return ToStockTransactionResponse(st), nil
+}
+
+// UploadAttachments uploads one or more files to S3 and stores their metadata as stock transaction attachments.
+func (s *stockService) UploadAttachments(ctx context.Context, companyID, userID, transactionID uuid.UUID, files []*multipart.FileHeader) ([]StockTransactionAttachmentResponse, error) {
+	// Ensure transaction exists and belongs to company
+	trx, err := s.repo.FindTransactionByID(ctx, transactionID, companyID)
+	if err != nil {
+		return nil, err
+	}
+	if trx == nil {
+		return nil, fmt.Errorf("transaction not found")
+	}
+
+	if len(files) == 0 {
+		return nil, fmt.Errorf("no files uploaded")
+	}
+
+	// Load max size from env (in MB)
+	maxSizeMBEnv := os.Getenv("STOCK_ATTACHMENT_MAX_SIZE_MB")
+	var maxSizeBytes int64 = 0
+	if maxSizeMBEnv != "" {
+		if v, err := strconv.ParseInt(maxSizeMBEnv, 10, 64); err == nil && v > 0 {
+			maxSizeBytes = v * 1024 * 1024
+		}
+	}
+
+	awsClient := config.GetAwsClient()
+	if awsClient == nil {
+		return nil, fmt.Errorf("aws client is not initialized")
+	}
+
+	attachments := make([]model.StockTransactionAttachment, 0, len(files))
+	responses := make([]StockTransactionAttachmentResponse, 0, len(files))
+
+	for _, fh := range files {
+		if fh == nil {
+			continue
+		}
+
+		if maxSizeBytes > 0 && fh.Size > maxSizeBytes {
+			return nil, fmt.Errorf("file %s is too large (max %d MB)", fh.Filename, maxSizeBytes/1024/1024)
+		}
+
+		// Upload to S3 in directory per company and transaction
+		directory := fmt.Sprintf("stock_attachments/%s/%s", companyID.String(), transactionID.String())
+		storagePath, _, err := awsClient.UploadFromMultipart(directory, fh)
+		if err != nil {
+			return nil, fmt.Errorf("failed to upload file %s: %w", fh.Filename, err)
+		}
+
+		contentType := fh.Header.Get("Content-Type")
+		if contentType == "" {
+			contentType = "application/octet-stream"
+		}
+
+		att := model.StockTransactionAttachment{
+			TransactionID: transactionID,
+			FileName:      fh.Filename,
+			FileType:      contentType,
+			FileSize:      fh.Size,
+			StoragePath:   storagePath,
+			StorageURL:    "",
+			CreatedBy:     userID,
+		}
+		attachments = append(attachments, att)
+	}
+
+	if err := s.repo.CreateAttachments(ctx, attachments); err != nil {
+		return nil, err
+	}
+
+	for _, a := range attachments {
+		responses = append(responses, StockTransactionAttachmentResponse{
+			ID:          a.ID,
+			FileName:    a.FileName,
+			FileType:    a.FileType,
+			FileSize:    a.FileSize,
+			StoragePath: a.StoragePath,
+			StorageURL:  a.StorageURL,
+			CreatedBy:   a.CreatedBy,
+			CreatedAt:   a.CreatedAt,
+		})
+	}
+
+	return responses, nil
+}
+
+func (s *stockService) ListAttachments(ctx context.Context, companyID, transactionID uuid.UUID) ([]StockTransactionAttachmentResponse, error) {
+	attachments, err := s.repo.ListAttachmentsByTransactionID(ctx, transactionID, companyID)
+	if err != nil {
+		return nil, err
+	}
+
+	responses := make([]StockTransactionAttachmentResponse, 0, len(attachments))
+	for _, a := range attachments {
+		// Always generate a temporary URL so private buckets still work
+		url, err := config.GenerateFileUrl(a.StoragePath)
+		if err != nil {
+			return nil, fmt.Errorf("failed to generate file URL: %w", err)
+		}
+
+		responses = append(responses, StockTransactionAttachmentResponse{
+			ID:          a.ID,
+			FileName:    a.FileName,
+			FileType:    a.FileType,
+			FileSize:    a.FileSize,
+			StoragePath: a.StoragePath,
+			StorageURL:  url,
+			CreatedBy:   a.CreatedBy,
+			CreatedAt:   a.CreatedAt,
+		})
+	}
+	return responses, nil
+}
+
+func (s *stockService) GetAttachmentContent(ctx context.Context, companyID uuid.UUID, attachmentID uuid.UUID) (*StockTransactionAttachmentContent, error) {
+	att, err := s.repo.FindAttachmentByID(ctx, attachmentID, companyID)
+	if err != nil {
+		return nil, err
+	}
+	if att == nil {
+		return nil, fmt.Errorf("attachment not found")
+	}
+
+	// Always generate fresh presigned URL from StoragePath
+	url, err := config.GenerateFileUrl(att.StoragePath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate file URL: %w", err)
+	}
+
+	meta := StockTransactionAttachmentResponse{
+		ID:          att.ID,
+		FileName:    att.FileName,
+		FileType:    att.FileType,
+		FileSize:    att.FileSize,
+		StoragePath: att.StoragePath,
+		StorageURL:  url,
+		CreatedBy:   att.CreatedBy,
+		CreatedAt:   att.CreatedAt,
+	}
+
+	return &StockTransactionAttachmentContent{Metadata: meta}, nil
 }
 
 func (s *stockService) GetTransactionByID(ctx context.Context, id uuid.UUID, companyID uuid.UUID) (*StockTransactionResponse, error) {

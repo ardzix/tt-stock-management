@@ -344,3 +344,116 @@ func (h *StockHandler) ListAdjustments(c *fiber.Ctx) error {
 
 	return helper.SendSuccess(c, fiber.StatusOK, "Adjustments retrieved successfully", result)
 }
+
+// UploadAttachments godoc
+// @Summary Upload attachments for a stock transaction
+// @Description Upload one or more files (images, PDF, etc.) as attachments for a stock transaction
+// @Tags Stock Transaction
+// @Accept multipart/form-data
+// @Produce json
+// @Param id path string true "Transaction ID"
+// @Param files formData file true "Attachment files (can be multiple)"
+// @Success 200 {object} helper.Response{data=[]StockTransactionAttachmentResponse}
+// @Failure 400 {object} helper.Response
+// @Failure 500 {object} helper.Response
+// @Security BearerAuth
+// @Router /api/v1/stock/transactions/{id}/attachments [post]
+func (h *StockHandler) UploadAttachments(c *fiber.Ctx) error {
+	companyID, err := helper.GetCompanyIDFromFiberContext(c)
+	if err != nil {
+		return helper.SendUnauthorized(c, "Unauthorized")
+	}
+	userID, err := helper.GetUserIDFromFiberContext(c)
+	if err != nil {
+		return helper.SendUnauthorized(c, "Unauthorized")
+	}
+
+	idParam := c.Params("id")
+	transactionID, err := uuid.Parse(idParam)
+	if err != nil {
+		return helper.SendBadRequest(c, "Invalid transaction ID")
+	}
+
+	form, err := c.MultipartForm()
+	if err != nil {
+		return helper.SendBadRequest(c, "Invalid multipart form data")
+	}
+
+	files := form.File["files"]
+	if len(files) == 0 {
+		return helper.SendBadRequest(c, "At least one file is required")
+	}
+
+	result, err := h.service.UploadAttachments(c.Context(), companyID, userID, transactionID, files)
+	if err != nil {
+		return helper.SendBadRequest(c, err.Error())
+	}
+
+	return helper.SendSuccess(c, fiber.StatusOK, "Attachments uploaded successfully", result)
+}
+
+// ListAttachments godoc
+// @Summary List attachments for a stock transaction
+// @Description Get metadata of all attachments for a stock transaction
+// @Tags Stock Transaction
+// @Produce json
+// @Param id path string true "Transaction ID"
+// @Success 200 {object} helper.Response{data=[]StockTransactionAttachmentResponse}
+// @Failure 400 {object} helper.Response
+// @Failure 500 {object} helper.Response
+// @Security BearerAuth
+// @Router /api/v1/stock/transactions/{id}/attachments [get]
+func (h *StockHandler) ListAttachments(c *fiber.Ctx) error {
+	companyID, err := helper.GetCompanyIDFromFiberContext(c)
+	if err != nil {
+		return helper.SendUnauthorized(c, "Unauthorized")
+	}
+
+	idParam := c.Params("id")
+	transactionID, err := uuid.Parse(idParam)
+	if err != nil {
+		return helper.SendBadRequest(c, "Invalid transaction ID")
+	}
+
+	result, err := h.service.ListAttachments(c.Context(), companyID, transactionID)
+	if err != nil {
+		return helper.SendInternalServerError(c, err.Error())
+	}
+
+	return helper.SendSuccess(c, fiber.StatusOK, "Attachments retrieved successfully", result)
+}
+
+// GetAttachmentURL godoc
+// @Summary Get download URL for an attachment
+// @Description Get a temporary download URL for a specific attachment
+// @Tags Stock Transaction
+// @Produce json
+// @Param attachment_id path string true "Attachment ID"
+// @Success 200 {object} helper.Response{data=StockTransactionAttachmentResponse}
+// @Failure 400 {object} helper.Response
+// @Failure 404 {object} helper.Response
+// @Failure 500 {object} helper.Response
+// @Security BearerAuth
+// @Router /api/v1/stock/attachments/{attachment_id} [get]
+func (h *StockHandler) GetAttachmentURL(c *fiber.Ctx) error {
+	companyID, err := helper.GetCompanyIDFromFiberContext(c)
+	if err != nil {
+		return helper.SendUnauthorized(c, "Unauthorized")
+	}
+
+	idParam := c.Params("attachment_id")
+	attachmentID, err := uuid.Parse(idParam)
+	if err != nil {
+		return helper.SendBadRequest(c, "Invalid attachment ID")
+	}
+
+	content, err := h.service.GetAttachmentContent(c.Context(), companyID, attachmentID)
+	if err != nil {
+		if strings.Contains(err.Error(), "not found") {
+			return helper.SendNotFound(c, err.Error())
+		}
+		return helper.SendInternalServerError(c, err.Error())
+	}
+
+	return helper.SendSuccess(c, fiber.StatusOK, "Attachment URL generated successfully", content.Metadata)
+}

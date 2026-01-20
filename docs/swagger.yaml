@@ -818,7 +818,9 @@ definitions:
       note:
         type: string
       qty:
-        description: 'For IN/OUT: transaction qty. For ADJUST: physical stock count'
+        description: 'For IN/OUT: transaction qty (must be > 0). For ADJUST: physical
+          stock count (can be 0)'
+        minimum: 0
         type: number
       uom:
         description: 'Optional: will use SKU.Unit if not provided'
@@ -849,8 +851,31 @@ definitions:
       uom:
         type: string
     type: object
+  stock.StockTransactionAttachmentResponse:
+    properties:
+      created_at:
+        type: string
+      created_by:
+        type: string
+      file_name:
+        type: string
+      file_size:
+        type: integer
+      file_type:
+        type: string
+      id:
+        type: string
+      storage_path:
+        type: string
+      storage_url:
+        type: string
+    type: object
   stock.StockTransactionResponse:
     properties:
+      attachments:
+        items:
+          $ref: '#/definitions/stock.StockTransactionAttachmentResponse'
+        type: array
       created_at:
         type: string
       created_by:
@@ -1410,6 +1435,10 @@ definitions:
     type: object
   superadmin.UserSummaryResponse:
     properties:
+      companies:
+        items:
+          $ref: '#/definitions/superadmin.SimpleRef'
+        type: array
       created_at:
         type: string
       email:
@@ -2987,6 +3016,44 @@ paths:
       summary: List stock adjustments
       tags:
       - Stock Transaction
+  /api/v1/stock/attachments/{attachment_id}:
+    get:
+      description: Get a temporary download URL for a specific attachment
+      parameters:
+      - description: Attachment ID
+        in: path
+        name: attachment_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/stock.StockTransactionAttachmentResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Get download URL for an attachment
+      tags:
+      - Stock Transaction
   /api/v1/stock/on-hand:
     get:
       description: Get current stock balance across facilities with detailed information
@@ -3198,6 +3265,85 @@ paths:
       security:
       - BearerAuth: []
       summary: Get transaction by ID
+      tags:
+      - Stock Transaction
+  /api/v1/stock/transactions/{id}/attachments:
+    get:
+      description: Get metadata of all attachments for a stock transaction
+      parameters:
+      - description: Transaction ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/stock.StockTransactionAttachmentResponse'
+                  type: array
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: List attachments for a stock transaction
+      tags:
+      - Stock Transaction
+    post:
+      consumes:
+      - multipart/form-data
+      description: Upload one or more files (images, PDF, etc.) as attachments for
+        a stock transaction
+      parameters:
+      - description: Transaction ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Attachment files (can be multiple)
+        in: formData
+        name: files
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/stock.StockTransactionAttachmentResponse'
+                  type: array
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/helper.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/helper.Response'
+      security:
+      - BearerAuth: []
+      summary: Upload attachments for a stock transaction
       tags:
       - Stock Transaction
   /api/v1/superadmin/assign-user:

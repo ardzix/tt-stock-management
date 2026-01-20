@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"mime/multipart"
+	"os"
 	"strings"
 	"time"
 
@@ -29,6 +30,16 @@ func InitAWS() {
 		Region:      aws.String(conf.DefaultRegion),
 		Credentials: credentials.NewStaticCredentials(conf.AccessKeyID, conf.SecretAccessKey, ""),
 	}
+
+	// Support S3-compatible storage (e.g. Linode, MinIO) via custom endpoint
+	if endpoint := os.Getenv("AWS_S3_ENDPOINT"); endpoint != "" {
+		awsConfig.Endpoint = aws.String(endpoint)
+		// Force path-style if configured (common for S3-compatible storage)
+		if os.Getenv("AWS_S3_FORCE_PATH_STYLE") == "true" {
+			awsConfig.S3ForcePathStyle = aws.Bool(true)
+		}
+	}
+
 	var err error
 	awsSession, err := session.NewSession(awsConfig)
 	if err != nil {

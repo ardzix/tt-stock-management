@@ -432,3 +432,46 @@ func (r *stockRepository) ListAdjustments(ctx context.Context, companyID uuid.UU
 
 	return rows, total, nil
 }
+
+func (r *stockRepository) CreateAttachments(ctx context.Context, attachments []model.StockTransactionAttachment) error {
+	if len(attachments) == 0 {
+		return nil
+	}
+	return r.db.WithContext(ctx).Create(&attachments).Error
+}
+
+func (r *stockRepository) ListAttachmentsByTransactionID(ctx context.Context, transactionID uuid.UUID, companyID uuid.UUID) ([]model.StockTransactionAttachment, error) {
+	var attachments []model.StockTransactionAttachment
+	// Ensure transaction belongs to company to avoid leaking data across tenants
+	query := r.db.WithContext(ctx).
+		Table("stock_transaction_attachments a").
+		Select("a.*").
+		Joins("JOIN stock_transactions st ON st.id = a.transaction_id").
+		Where("a.transaction_id = ? AND st.deleted_at IS NULL", transactionID)
+	if companyID != uuid.Nil {
+		query = query.Where("st.company_id = ?", companyID)
+	}
+	if err := query.Order("a.created_at ASC").Scan(&attachments).Error; err != nil {
+		return nil, err
+	}
+	return attachments, nil
+}
+
+func (r *stockRepository) FindAttachmentByID(ctx context.Context, id uuid.UUID, companyID uuid.UUID) (*model.StockTransactionAttachment, error) {
+	var attachment model.StockTransactionAttachment
+	query := r.db.WithContext(ctx).
+		Table("stock_transaction_attachments a").
+		Select("a.*").
+		Joins("JOIN stock_transactions st ON st.id = a.transaction_id").
+		Where("a.id = ? AND st.deleted_at IS NULL", id)
+	if companyID != uuid.Nil {
+		query = query.Where("st.company_id = ?", companyID)
+	}
+	if err := query.First(&attachment).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &attachment, nil
+}

@@ -35,6 +35,7 @@ type StockTransactionResponse struct {
 	CreatedBy     uuid.UUID           `json:"created_by"`
 	CreatedAt     time.Time           `json:"created_at"`
 	Lines         []StockLineResponse `json:"lines,omitempty"`
+	Attachments   []StockTransactionAttachmentResponse `json:"attachments,omitempty"`
 }
 
 type VehicleInfo struct {
@@ -92,6 +93,22 @@ func ToStockTransactionResponse(st *model.StockTransaction) *StockTransactionRes
 				lineResp.SKUName = line.SKU.Name
 			}
 			resp.Lines = append(resp.Lines, lineResp)
+		}
+	}
+
+	if len(st.Attachments) > 0 {
+		resp.Attachments = make([]StockTransactionAttachmentResponse, 0, len(st.Attachments))
+		for _, a := range st.Attachments {
+			resp.Attachments = append(resp.Attachments, StockTransactionAttachmentResponse{
+				ID:          a.ID,
+				FileName:    a.FileName,
+				FileType:    a.FileType,
+				FileSize:    a.FileSize,
+				StoragePath: a.StoragePath,
+				StorageURL:  a.StorageURL,
+				CreatedBy:   a.CreatedBy,
+				CreatedAt:   a.CreatedAt,
+			})
 		}
 	}
 
@@ -176,4 +193,21 @@ type ListStockAdjustmentResponse struct {
 	Page       int                   `json:"page"`
 	Limit      int                   `json:"limit"`
 	TotalPages int                   `json:"total_pages"`
+}
+
+// Attachment responses
+type StockTransactionAttachmentResponse struct {
+	ID          uuid.UUID `json:"id"`
+	FileName    string    `json:"file_name"`
+	FileType    string    `json:"file_type"`
+	FileSize    int64     `json:"file_size"`
+	StoragePath string    `json:"storage_path"`
+	StorageURL  string    `json:"storage_url,omitempty"`
+	CreatedBy   uuid.UUID `json:"created_by"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+type StockTransactionAttachmentContent struct {
+	Metadata StockTransactionAttachmentResponse `json:"metadata"`
+	Content  []byte                             `json:"-"` // not JSON-encoded, used for streaming download
 }

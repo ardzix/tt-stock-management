@@ -34,8 +34,9 @@ type StockTransaction struct {
 	DeletedAt      gorm.DeletedAt `gorm:"index" json:"deleted_at,omitempty"`
 
 	// Relations
-	Lines   []StockTransactionLine `gorm:"foreignKey:TransactionID" json:"lines,omitempty"`
-	Vehicle *Vehicle                `gorm:"foreignKey:VehicleID" json:"vehicle,omitempty"`
+	Lines       []StockTransactionLine      `gorm:"foreignKey:TransactionID" json:"lines,omitempty"`
+	Vehicle     *Vehicle                    `gorm:"foreignKey:VehicleID" json:"vehicle,omitempty"`
+	Attachments []StockTransactionAttachment `gorm:"foreignKey:TransactionID" json:"attachments,omitempty"`
 }
 
 func (st *StockTransaction) BeforeCreate(tx *gorm.DB) error {
