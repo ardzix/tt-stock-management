@@ -125,7 +125,7 @@ pre-production:
     ENVI: pre-production
   script:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
-    - echo "$ENV_RELEASE" > "$(pwd)/.env"
+    - echo "$ENV_PREPROD" > "$(pwd)/.env"
     - echo "$NOTIFIER" > "$(pwd)/notifier.sh"
     - echo "$DOCKER_COMPOSE_NGINX" | base64 --decode > "$(pwd)/docker-compose.yml"
     - docker compose pull application && docker compose up -d --force-recreate
