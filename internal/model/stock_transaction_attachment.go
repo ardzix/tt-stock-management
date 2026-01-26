@@ -35,3 +35,4 @@ func (StockTransactionAttachment) TableName() string {
 
 
 
+

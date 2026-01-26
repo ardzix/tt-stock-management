@@ -581,7 +581,9 @@ func (s *superadminService) ListFacilities(ctx context.Context, req *ListFacilit
 			Company:   company,
 			Code:      f.Code,
 			Name:      f.Name,
+			Address:   f.Address,
 			City:      f.City,
+			Capacity:  f.Capacity,
 			Status:    f.Status,
 			CreatedAt: f.CreatedAt,
 		})

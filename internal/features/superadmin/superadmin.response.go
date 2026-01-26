@@ -108,7 +108,9 @@ type FacilityListItem struct {
 	Company   SimpleRef `json:"company"`
 	Code      string    `json:"code"`
 	Name      string    `json:"name"`
+	Address   string    `json:"address"`
 	City      string    `json:"city"`
+	Capacity  float64   `json:"capacity"`
 	Status    string    `json:"status"`
 	CreatedAt time.Time `json:"created_at"`
 }
