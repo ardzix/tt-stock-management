@@ -78,7 +78,16 @@ func FormatValidationError(err error) string {
 	if validationErrs, ok := err.(validator.ValidationErrors); ok {
 		var messages []string
 		for _, fieldErr := range validationErrs {
-			message := fmt.Sprintf("%s is %s", fieldErr.Field(), fieldErr.Tag())
+			var message string
+			switch fieldErr.Tag() {
+			case "oneof":
+				// Provide more informative message for oneof validation
+				message = fmt.Sprintf("%s must be one of: %s (got: %v)", fieldErr.Field(), fieldErr.Param(), fieldErr.Value())
+			case "required":
+				message = fmt.Sprintf("%s is required", fieldErr.Field())
+			default:
+				message = fmt.Sprintf("%s is %s", fieldErr.Field(), fieldErr.Tag())
+			}
 			messages = append(messages, message)
 		}
 		return strings.Join(messages, ", ")

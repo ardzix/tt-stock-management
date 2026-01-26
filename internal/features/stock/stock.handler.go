@@ -54,6 +54,17 @@ func (h *StockHandler) CreateTransaction(c *fiber.Ctx) error {
 		return helper.SendBadRequest(c, fmt.Sprintf("Invalid request body: %s", err.Error()))
 	}
 
+	// Debug: Log original TrxType value before normalization
+	fmt.Printf("DEBUG CreateTransaction: Original TrxType: [%s] (len=%d)\n", req.TrxType, len(req.TrxType))
+
+	// Normalize TrxType: trim whitespace and convert to uppercase
+	// This prevents issues with whitespace or case differences between environments
+	originalTrxType := req.TrxType
+	req.TrxType = strings.TrimSpace(strings.ToUpper(req.TrxType))
+
+	// Debug: Log normalized TrxType value
+	fmt.Printf("DEBUG CreateTransaction: Normalized TrxType: [%s] (len=%d)\n", req.TrxType, len(req.TrxType))
+
 	// Validate TrxType before struct validation for clearer error message
 	if req.TrxType != "" {
 		validTypes := map[string]bool{
@@ -64,11 +75,15 @@ func (h *StockHandler) CreateTransaction(c *fiber.Ctx) error {
 			"ADJUST_OUT": true,
 		}
 		if !validTypes[req.TrxType] {
-			return helper.SendBadRequest(c, fmt.Sprintf("trx_type must be one of: IN, OUT, ADJUST, ADJUST_IN, ADJUST_OUT (got: %s)", req.TrxType))
+			return helper.SendBadRequest(c, fmt.Sprintf("trx_type must be one of: IN, OUT, ADJUST, ADJUST_IN, ADJUST_OUT (got: %s, original: %s)", req.TrxType, originalTrxType))
 		}
 	}
 
+	// Validate struct - this should pass if normalization worked correctly
 	if err := h.validate.Struct(&req); err != nil {
+		// Log validation error for debugging
+		fmt.Printf("DEBUG CreateTransaction: Validation error after normalization: %v\n", err)
+		fmt.Printf("DEBUG CreateTransaction: TrxType value at validation: [%s] (len=%d)\n", req.TrxType, len(req.TrxType))
 		return helper.SendBadRequest(c, helper.FormatValidationError(err))
 	}
 
