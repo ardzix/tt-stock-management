@@ -3,6 +3,7 @@ package superadmin
 import (
 	"StockManagementServer/internal/config"
 	"StockManagementServer/internal/features/stock"
+	"StockManagementServer/internal/model"
 	"StockManagementServer/pkg/helper"
 	"fmt"
 	"strings"
@@ -278,6 +279,12 @@ func (h *SuperadminHandler) DeleteUser(c *fiber.Ctx) error {
 	id, err := uuid.Parse(c.Params("id"))
 	if err != nil {
 		return helper.SendBadRequest(c, "Invalid user ID")
+	}
+
+	// Prevent superadmin from deleting their own account
+	currentUser, ok := c.Locals("user").(model.User)
+	if ok && currentUser.ID == id {
+		return helper.SendBadRequest(c, "You cannot delete your own user account")
 	}
 
 	if err := h.service.DeleteUser(c.Context(), id); err != nil {
