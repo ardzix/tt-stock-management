@@ -13,3 +13,9 @@ type UpdateThresholdRequest struct {
 	HighStockThreshold float64 `json:"high_stock_threshold" validate:"gte=0"`
 	Status             string  `json:"status" validate:"required,oneof=active inactive"`
 }
+
+type ListFacilitySKURequest struct {
+	Search string `query:"search"`
+	Page   int    `query:"page"`
+	Limit  int    `query:"limit"`
+}

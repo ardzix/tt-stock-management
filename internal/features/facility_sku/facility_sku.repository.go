@@ -258,7 +258,7 @@ func (r *facilitySKURepository) FindByFacilityAndSKU(ctx context.Context, facili
 	return fs, nil
 }
 
-func (r *facilitySKURepository) ListByFacility(ctx context.Context, facilityID, companyID uuid.UUID, search string) ([]model.FacilitySKU, error) {
+func (r *facilitySKURepository) ListByFacility(ctx context.Context, facilityID, companyID uuid.UUID, req *ListFacilitySKURequest) ([]model.FacilitySKU, int64, error) {
 	// Use raw SQL with explicit column mapping
 	// Scan to string first, then parse to UUID to avoid scan errors
 	type FacilitySKURow struct {
@@ -275,13 +275,12 @@ func (r *facilitySKURepository) ListByFacility(ctx context.Context, facilityID, 
 		DeletedAt          *time.Time
 	}
 
-	var rows []FacilitySKURow
 	// Get facility's company_id to ensure we query with correct company_id
 	facilityCompanyID, err := r.GetFacilityCompanyID(ctx, facilityID)
 	if err != nil {
 		// Facility not found, return empty
 		fmt.Printf("DEBUG ListByFacility: Facility not found for facilityID=%s\n", facilityID)
-		return []model.FacilitySKU{}, nil
+		return []model.FacilitySKU{}, 0, nil
 	}
 
 	fmt.Printf("DEBUG ListByFacility: facilityID=%s, sessionCompanyID=%s, facilityCompanyID=%s\n", facilityID, companyID, facilityCompanyID)
@@ -293,24 +292,38 @@ func (r *facilitySKURepository) ListByFacility(ctx context.Context, facilityID, 
 		// User's session company doesn't match facility's company
 		// Return empty for security
 		fmt.Printf("DEBUG ListByFacility: Company mismatch - sessionCompanyID=%s != facilityCompanyID=%s\n", companyID, facilityCompanyID)
-		return []model.FacilitySKU{}, nil
+		return []model.FacilitySKU{}, 0, nil
 	}
 
-	// Debug: First check if any data exists for this facility (without company_id filter)
-	var debugRows []FacilitySKURow
-	debugQuery := `
-		SELECT id, company_id, facility_id, sku_id, description, low_stock_threshold, high_stock_threshold, status, created_at, updated_at, deleted_at
-		FROM facility_skus
-		WHERE facility_id = $1 AND deleted_at IS NULL
-		ORDER BY created_at DESC
+	// Build base query for counting
+	countQuery := `
+		SELECT COUNT(*)
+		FROM facility_skus fs
+		LEFT JOIN skus s ON s.id = fs.sku_id AND s.deleted_at IS NULL
+		WHERE fs.facility_id = $1 AND fs.company_id = $2 AND fs.deleted_at IS NULL
 	`
-	r.db.WithContext(ctx).Raw(debugQuery, facilityID).Scan(&debugRows)
-	fmt.Printf("DEBUG ListByFacility: Found %d rows without company_id filter\n", len(debugRows))
-	if len(debugRows) > 0 {
-		fmt.Printf("DEBUG ListByFacility: First row company_id=%s\n", debugRows[0].CompanyID)
+	countArgs := []interface{}{facilityID, facilityCompanyID}
+	
+	// Add search filter to count query if provided
+	if req.Search != "" {
+		searchPattern := "%" + req.Search + "%"
+		countQuery += ` AND (
+			fs.description ILIKE $3 OR 
+			s.name ILIKE $3 OR 
+			s.sku_code ILIKE $3
+		)`
+		countArgs = append(countArgs, searchPattern)
 	}
 
-	// Build query with optional search filter
+	// Get total count
+	var total int64
+	err = r.db.WithContext(ctx).Raw(countQuery, countArgs...).Scan(&total).Error
+	if err != nil {
+		fmt.Printf("DEBUG ListByFacility: Count query error: %v\n", err)
+		return nil, 0, err
+	}
+
+	// Build query with optional search filter and pagination
 	query := `
 		SELECT fs.id, fs.company_id, fs.facility_id, fs.sku_id, fs.description, fs.low_stock_threshold, fs.high_stock_threshold, fs.status, fs.created_at, fs.updated_at, fs.deleted_at
 		FROM facility_skus fs
@@ -318,32 +331,40 @@ func (r *facilitySKURepository) ListByFacility(ctx context.Context, facilityID, 
 		WHERE fs.facility_id = $1 AND fs.company_id = $2 AND fs.deleted_at IS NULL
 	`
 	args := []interface{}{facilityID, facilityCompanyID}
+	argIndex := 3
 	
 	// Add search filter if provided
-	if search != "" {
-		searchPattern := "%" + search + "%"
-		query += ` AND (
-			fs.description ILIKE $3 OR 
-			s.name ILIKE $3 OR 
-			s.sku_code ILIKE $3
-		)`
+	if req.Search != "" {
+		searchPattern := "%" + req.Search + "%"
+		query += fmt.Sprintf(` AND (
+			fs.description ILIKE $%d OR 
+			s.name ILIKE $%d OR 
+			s.sku_code ILIKE $%d
+		)`, argIndex, argIndex, argIndex)
 		args = append(args, searchPattern)
+		argIndex++
 	}
 	
 	query += ` ORDER BY fs.created_at DESC`
 	
+	// Add pagination
+	if req.Page < 1 {
+		req.Page = 1
+	}
+	if req.Limit < 1 {
+		req.Limit = 10
+	}
+	offset := (req.Page - 1) * req.Limit
+	query += fmt.Sprintf(` LIMIT $%d OFFSET $%d`, argIndex, argIndex+1)
+	args = append(args, req.Limit, offset)
+	
+	var rows []FacilitySKURow
 	err = r.db.WithContext(ctx).Raw(query, args...).Scan(&rows).Error
 	if err != nil {
 		fmt.Printf("DEBUG ListByFacility: Query error: %v\n", err)
-		return nil, err
+		return nil, 0, err
 	}
-	fmt.Printf("DEBUG ListByFacility: Found %d rows with company_id filter\n", len(rows))
-
-	// Note: We don't filter by session company_id here because:
-	// 1. User might have switched company after creating data
-	// 2. User should be able to see data from facility's company if they have access
-	// Security is already handled by checking facility belongs to the company
-	// and by the fact that user can only access facilities they have permission to
+	fmt.Printf("DEBUG ListByFacility: Found %d rows with company_id filter (page=%d, limit=%d, total=%d)\n", len(rows), req.Page, req.Limit, total)
 
 	list := make([]model.FacilitySKU, 0, len(rows))
 	for _, row := range rows {
@@ -374,7 +395,7 @@ func (r *facilitySKURepository) ListByFacility(ctx context.Context, facilityID, 
 		}
 		list = append(list, fs)
 	}
-	return list, nil
+	return list, total, nil
 }
 
 func (r *facilitySKURepository) Update(ctx context.Context, fs *model.FacilitySKU) error {

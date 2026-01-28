@@ -83,23 +83,35 @@ func (s *facilitySKUService) AssignSKU(ctx context.Context, facilityID, companyI
 	return ToFacilitySKUResponse(fs), nil
 }
 
-func (s *facilitySKUService) ListByFacility(ctx context.Context, facilityID, companyID uuid.UUID, search string) ([]FacilitySKUResponse, error) {
+func (s *facilitySKUService) ListByFacility(ctx context.Context, facilityID, companyID uuid.UUID, req *ListFacilitySKURequest) (*ListFacilitySKUResponse, error) {
 	// Get facility's company_id to ensure we query with correct company_id
 	facilityCompanyID, err := s.repo.GetFacilityCompanyID(ctx, facilityID)
 	if err != nil {
 		// Facility not found, return empty
-		return []FacilitySKUResponse{}, nil
+		return &ListFacilitySKUResponse{
+			Data:       []FacilitySKUResponse{},
+			Total:      0,
+			Page:       req.Page,
+			Limit:      req.Limit,
+			TotalPages: 0,
+		}, nil
 	}
 
 	// Verify that user's session company matches facility's company
 	if facilityCompanyID != companyID {
 		// User's session company doesn't match facility's company
 		// Return empty for security
-		return []FacilitySKUResponse{}, nil
+		return &ListFacilitySKUResponse{
+			Data:       []FacilitySKUResponse{},
+			Total:      0,
+			Page:       req.Page,
+			Limit:      req.Limit,
+			TotalPages: 0,
+		}, nil
 	}
 
 	// Use facility's company_id for query (should be same as session company_id after check above)
-	list, err := s.repo.ListByFacility(ctx, facilityID, facilityCompanyID, search)
+	list, total, err := s.repo.ListByFacility(ctx, facilityID, facilityCompanyID, req)
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +121,18 @@ func (s *facilitySKUService) ListByFacility(ctx context.Context, facilityID, com
 		responses = append(responses, *ToFacilitySKUResponse(&fs))
 	}
 
-	return responses, nil
+	totalPages := int(total) / req.Limit
+	if int(total)%req.Limit > 0 {
+		totalPages++
+	}
+
+	return &ListFacilitySKUResponse{
+		Data:       responses,
+		Total:      total,
+		Page:       req.Page,
+		Limit:      req.Limit,
+		TotalPages: totalPages,
+	}, nil
 }
 
 func (s *facilitySKUService) UpdateThreshold(ctx context.Context, facilityID, skuID, companyID uuid.UUID, req *UpdateThresholdRequest) (*FacilitySKUResponse, error) {

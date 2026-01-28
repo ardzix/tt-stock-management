@@ -72,7 +72,9 @@ func (h *FacilitySKUHandler) AssignSKU(c *fiber.Ctx) error {
 // @Produce json
 // @Param facility_id path string true "Facility ID"
 // @Param search query string false "Search by SKU name, SKU code, or description"
-// @Success 200 {object} helper.Response{data=[]FacilitySKUResponse}
+// @Param page query int false "Page number" default(1)
+// @Param limit query int false "Items per page" default(10)
+// @Success 200 {object} helper.Response{data=ListFacilitySKUResponse}
 // @Failure 500 {object} helper.Response
 // @Security BearerAuth
 // @Router /api/v1/facilities/{facility_id}/skus [get]
@@ -87,9 +89,20 @@ func (h *FacilitySKUHandler) ListByFacility(c *fiber.Ctx) error {
 		return helper.SendBadRequest(c, "Invalid facility ID")
 	}
 
-	search := c.Query("search", "")
+	var req ListFacilitySKURequest
+	if err := c.QueryParser(&req); err != nil {
+		return helper.SendBadRequest(c, "Invalid query parameters")
+	}
 
-	result, err := h.service.ListByFacility(c.Context(), facilityID, companyID, search)
+	// Set defaults
+	if req.Page < 1 {
+		req.Page = 1
+	}
+	if req.Limit < 1 {
+		req.Limit = 10
+	}
+
+	result, err := h.service.ListByFacility(c.Context(), facilityID, companyID, &req)
 	if err != nil {
 		return helper.SendInternalServerError(c, err.Error())
 	}
