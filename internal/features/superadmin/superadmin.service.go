@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -830,7 +831,7 @@ func (s *superadminService) ListTransactions(ctx context.Context, req *ListTrans
 			})
 		}
 
-		respData = append(respData, TransactionListItem{
+		item := TransactionListItem{
 			ID:        it.ID,
 			Company:   companyMap[it.CompanyID],
 			TrxNo:     it.TrxNo,
@@ -838,9 +839,27 @@ func (s *superadminService) ListTransactions(ctx context.Context, req *ListTrans
 			TrxDate:   it.TrxDate,
 			Purpose:   it.Purpose,
 			Endpoint:  it.Endpoint,
+			CreatedBy: it.CreatedBy,
 			CreatedAt: it.CreatedAt,
 			Lines:     lines,
-		})
+		}
+
+		// Include created by user info if user is loaded
+		if it.CreatedByUser != nil {
+			name := strings.TrimSpace(it.CreatedByUser.FirstName + " " + it.CreatedByUser.LastName)
+			if name == "" {
+				name = it.CreatedByUser.Email
+			}
+			item.CreatedByInfo = &CreatedByInfo{
+				ID:        it.CreatedByUser.ID,
+				Email:     it.CreatedByUser.Email,
+				FirstName: it.CreatedByUser.FirstName,
+				LastName:  it.CreatedByUser.LastName,
+				Name:      name,
+			}
+		}
+
+		respData = append(respData, item)
 	}
 
 	return &ListTransactionsResponse{

@@ -935,6 +935,7 @@ func (s *stockService) ListAdjustments(ctx context.Context, companyID uuid.UUID,
 
 		item := StockAdjustmentItem{
 			TransactionID: transactionID,
+			TrxNo:         row.TrxNo,
 			TrxType:       row.TrxType,
 			TrxDate:       row.TrxDate,
 			Company:       company,
@@ -952,9 +953,11 @@ func (s *stockService) ListAdjustments(ctx context.Context, companyID uuid.UUID,
 			Adjustment:  adjustment,
 			Note:        row.Note,
 			CreatedBy: AdjustmentUser{
-				ID:    userID,
-				Email: row.UserEmail,
-				Name:  strings.TrimSpace(nameParts),
+				ID:        userID,
+				Email:     row.UserEmail,
+				FirstName: row.UserFirstName,
+				LastName:  row.UserLastName,
+				Name:      strings.TrimSpace(nameParts),
 			},
 		}
 		items = append(items, item)

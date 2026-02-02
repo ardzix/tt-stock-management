@@ -150,16 +150,26 @@ type FacilitySKUSKU struct {
 	Unit         string    `json:"unit"`
 }
 
+type CreatedByInfo struct {
+	ID        uuid.UUID `json:"id"`
+	Email     string    `json:"email"`
+	FirstName string    `json:"first_name"`
+	LastName  string    `json:"last_name"`
+	Name      string    `json:"name"` // Full name (first_name + last_name)
+}
+
 type TransactionListItem struct {
-	ID        uuid.UUID              `json:"id"`
-	Company   SimpleRef               `json:"company"`
-	TrxNo     string                  `json:"trx_no"`
-	TrxType   string                  `json:"trx_type"`
-	TrxDate   time.Time               `json:"trx_date"`
-	Purpose   string                  `json:"purpose"`
-	Endpoint  string                  `json:"endpoint"`
-	CreatedAt time.Time               `json:"created_at"`
-	Lines     []TransactionLineItem   `json:"lines"`
+	ID            uuid.UUID              `json:"id"`
+	Company       SimpleRef               `json:"company"`
+	TrxNo         string                  `json:"trx_no"`
+	TrxType       string                  `json:"trx_type"`
+	TrxDate       time.Time               `json:"trx_date"`
+	Purpose       string                  `json:"purpose"`
+	Endpoint      string                  `json:"endpoint"`
+	CreatedBy     uuid.UUID               `json:"created_by"` // Deprecated: use CreatedByInfo instead
+	CreatedByInfo *CreatedByInfo          `json:"created_by_info,omitempty"` // User info who created the transaction
+	CreatedAt     time.Time               `json:"created_at"`
+	Lines         []TransactionLineItem   `json:"lines"`
 }
 
 type TransactionLineItem struct {

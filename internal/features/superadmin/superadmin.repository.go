@@ -485,6 +485,7 @@ func (r *superadminRepository) ListTransactions(ctx context.Context, filter *Lis
 
 	err := query.Preload("Lines.SKU").
 		Preload("Lines.Facility").
+		Preload("CreatedByUser").
 		Order("trx_date DESC, created_at DESC").
 		Limit(limit).
 		Offset(offset).

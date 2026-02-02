@@ -2,6 +2,7 @@ package stock
 
 import (
 	"StockManagementServer/internal/model"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -19,6 +20,14 @@ type StockLineResponse struct {
 	Note         string    `json:"note"`
 }
 
+type CreatedByInfo struct {
+	ID        uuid.UUID `json:"id"`
+	Email     string    `json:"email"`
+	FirstName string    `json:"first_name"`
+	LastName  string    `json:"last_name"`
+	Name      string    `json:"name"` // Full name (first_name + last_name)
+}
+
 type StockTransactionResponse struct {
 	ID            uuid.UUID           `json:"id"`
 	TrxNo         string              `json:"trx_no"`
@@ -32,7 +41,8 @@ type StockTransactionResponse struct {
 	VehicleText   string              `json:"vehicle_text,omitempty"` // Free text vehicle if vehicle_id is not provided
 	VehicleInfo   *VehicleInfo         `json:"vehicle_info,omitempty"` // Vehicle details if vehicle_id is provided
 	Note          string              `json:"note"`
-	CreatedBy     uuid.UUID           `json:"created_by"`
+	CreatedBy     uuid.UUID           `json:"created_by"` // Deprecated: use CreatedByInfo instead
+	CreatedByInfo *CreatedByInfo      `json:"created_by_info,omitempty"` // User info who created the transaction
 	CreatedAt     time.Time           `json:"created_at"`
 	Lines         []StockLineResponse `json:"lines,omitempty"`
 	Attachments   []StockTransactionAttachmentResponse `json:"attachments,omitempty"`
@@ -61,6 +71,21 @@ func ToStockTransactionResponse(st *model.StockTransaction) *StockTransactionRes
 		Note:          st.Note,
 		CreatedBy:     st.CreatedBy,
 		CreatedAt:     st.CreatedAt,
+	}
+
+	// Include created by user info if user is loaded
+	if st.CreatedByUser != nil {
+		name := strings.TrimSpace(st.CreatedByUser.FirstName + " " + st.CreatedByUser.LastName)
+		if name == "" {
+			name = st.CreatedByUser.Email
+		}
+		resp.CreatedByInfo = &CreatedByInfo{
+			ID:        st.CreatedByUser.ID,
+			Email:     st.CreatedByUser.Email,
+			FirstName: st.CreatedByUser.FirstName,
+			LastName:  st.CreatedByUser.LastName,
+			Name:      name,
+		}
 	}
 
 	// Include vehicle info if vehicle is loaded
@@ -168,13 +193,16 @@ type AdjustmentFacilitySKU struct {
 }
 
 type AdjustmentUser struct {
-	ID    uuid.UUID `json:"id"`
-	Email string    `json:"email"`
-	Name  string    `json:"name"`
+	ID        uuid.UUID `json:"id"`
+	Email     string    `json:"email"`
+	FirstName string    `json:"first_name"`
+	LastName  string    `json:"last_name"`
+	Name      string    `json:"name"` // Full name (first_name + last_name)
 }
 
 type StockAdjustmentItem struct {
 	TransactionID uuid.UUID             `json:"transaction_id"`
+	TrxNo         string                `json:"trx_no"`
 	TrxType       string                `json:"trx_type"`
 	TrxDate       time.Time             `json:"trx_date"`
 	Company       *AdjustmentCompany    `json:"company,omitempty"`

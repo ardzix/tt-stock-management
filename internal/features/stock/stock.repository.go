@@ -24,6 +24,7 @@ func NewStockRepository(db *gorm.DB) StockRepository {
 // Using string for UUID fields to avoid GORM scan issues, then parse in service
 type AdjustmentRow struct {
 	TransactionID  string    `gorm:"column:transaction_id"`
+	TrxNo          string    `gorm:"column:trx_no"`
 	CompanyID      string    `gorm:"column:company_id"`
 	CompanyName    string    `gorm:"column:company_name"`
 	TrxType        string    `gorm:"column:trx_type"`
@@ -169,6 +170,7 @@ func (r *stockRepository) ListTransactions(ctx context.Context, companyID uuid.U
 	err := query.
 		Preload("Lines.Facility").
 		Preload("Lines.SKU").
+		Preload("CreatedByUser").
 		Offset(offset).Limit(req.Limit).
 		Order("stock_transactions.trx_date DESC, stock_transactions.created_at DESC").
 		Find(&transactions).Error
@@ -375,6 +377,7 @@ func (r *stockRepository) ListAdjustments(ctx context.Context, companyID uuid.UU
 		Table("stock_transactions st").
 		Select(`
 			st.id as transaction_id,
+			st.trx_no,
 			st.company_id as company_id,
 			COALESCE(c.name, '') as company_name,
 			st.trx_type,

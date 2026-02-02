@@ -37,6 +37,7 @@ type StockTransaction struct {
 	Lines       []StockTransactionLine      `gorm:"foreignKey:TransactionID" json:"lines,omitempty"`
 	Vehicle     *Vehicle                    `gorm:"foreignKey:VehicleID" json:"vehicle,omitempty"`
 	Attachments []StockTransactionAttachment `gorm:"foreignKey:TransactionID" json:"attachments,omitempty"`
+	CreatedByUser *User                     `gorm:"foreignKey:CreatedBy;references:ID" json:"created_by_user,omitempty"`
 }
 
 func (st *StockTransaction) BeforeCreate(tx *gorm.DB) error {
