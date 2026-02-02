@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -226,46 +227,45 @@ func (r *stockRepository) ListOnHandStock(ctx context.Context, companyID uuid.UU
 	var queryResults []onHandStockQueryResult
 	var total int64
 
-	// Build base query using Raw SQL with subquery to properly filter by calculated status
+	// Driver table: facility_skus. LEFT JOIN stock_balances so every registered facility+sku appears.
+	// Facility SKUs with no stock_balance (e.g. newly created, no transaction yet) appear with on_hand_qty 0 and status 'out_of_stock'.
 	baseQuery := `
 		SELECT 
 			skus.sku_code,
 			skus.name as sku_name,
 			COALESCE(skus.category, '') as category,
 			facilities.name as warehouse,
-			stock_balances.on_hand_qty,
+			COALESCE(sb.on_hand_qty, 0) as on_hand_qty,
 			skus.unit as unit_of_measure,
 			COALESCE(facility_skus.low_stock_threshold, 0) as min_stock,
 			COALESCE(facility_skus.high_stock_threshold, 0) as max_stock,
 			CASE 
-				WHEN stock_balances.on_hand_qty = 0 THEN 'out_of_stock'
-				WHEN stock_balances.on_hand_qty > 0 
+				WHEN COALESCE(sb.on_hand_qty, 0) = 0 THEN 'out_of_stock'
+				WHEN COALESCE(sb.on_hand_qty, 0) > 0 
 					AND COALESCE(facility_skus.low_stock_threshold, 0) > 0 
-					AND stock_balances.on_hand_qty <= COALESCE(facility_skus.low_stock_threshold, 0) THEN 'low'
+					AND COALESCE(sb.on_hand_qty, 0) <= COALESCE(facility_skus.low_stock_threshold, 0) THEN 'low'
 				WHEN COALESCE(facility_skus.high_stock_threshold, 0) > 0 
-					AND stock_balances.on_hand_qty > COALESCE(facility_skus.high_stock_threshold, 0) THEN 'overstock'
-				ELSE 'available'
+					AND COALESCE(sb.on_hand_qty, 0) > COALESCE(facility_skus.high_stock_threshold, 0) THEN 'overstock'
+				ELSE 'optimal'
 			END as status,
 			(
 				SELECT MAX(st.trx_date)
 				FROM stock_transactions st
 				INNER JOIN stock_transaction_lines stl ON stl.transaction_id = st.id
-				WHERE st.company_id = stock_balances.company_id
-					AND stl.facility_id = stock_balances.facility_id
-					AND stl.sku_id = stock_balances.sku_id
+				WHERE st.company_id = facility_skus.company_id
+					AND stl.facility_id = facility_skus.facility_id
+					AND stl.sku_id = facility_skus.sku_id
 			) as last_movement,
-			stock_balances.facility_id,
+			facility_skus.facility_id,
 			facilities.name as facility_name,
-			COALESCE(facility_skus.id, '00000000-0000-0000-0000-000000000000'::uuid) as facility_sku_id,
-			stock_balances.sku_id,
-			stock_balances.updated_at
-		FROM stock_balances
-		JOIN facilities ON facilities.id = stock_balances.facility_id
-		JOIN skus ON skus.id = stock_balances.sku_id AND skus.deleted_at IS NULL
-		INNER JOIN facility_skus ON facility_skus.facility_id = stock_balances.facility_id 
-			AND facility_skus.sku_id = stock_balances.sku_id 
-			AND facility_skus.deleted_at IS NULL
-		WHERE stock_balances.company_id = $1
+			facility_skus.id as facility_sku_id,
+			facility_skus.sku_id,
+			COALESCE(sb.updated_at, facility_skus.updated_at) as updated_at
+		FROM facility_skus
+		JOIN facilities ON facilities.id = facility_skus.facility_id AND facilities.deleted_at IS NULL AND facilities.company_id = $1
+		JOIN skus ON skus.id = facility_skus.sku_id AND skus.deleted_at IS NULL
+		LEFT JOIN stock_balances sb ON sb.facility_id = facility_skus.facility_id AND sb.sku_id = facility_skus.sku_id AND sb.company_id = facility_skus.company_id
+		WHERE facility_skus.company_id = $1 AND facility_skus.deleted_at IS NULL
 	`
 
 	args := []interface{}{companyID}
@@ -274,24 +274,37 @@ func (r *stockRepository) ListOnHandStock(ctx context.Context, companyID uuid.UU
 	// Apply filters
 	if req.FacilityID != "" {
 		facilityID, _ := uuid.Parse(req.FacilityID)
-		baseQuery += fmt.Sprintf(" AND stock_balances.facility_id = $%d", argIndex)
+		baseQuery += fmt.Sprintf(" AND facility_skus.facility_id = $%d", argIndex)
 		args = append(args, facilityID)
 		argIndex++
 	}
 
 	if req.SKUID != "" {
 		skuID, _ := uuid.Parse(req.SKUID)
-		baseQuery += fmt.Sprintf(" AND stock_balances.sku_id = $%d", argIndex)
+		baseQuery += fmt.Sprintf(" AND facility_skus.sku_id = $%d", argIndex)
 		args = append(args, skuID)
 		argIndex++
 	}
 
-	// Build WHERE clause for status filter (will be applied to subquery)
+	// Build WHERE clause for status filter (one or more, comma-separated)
 	statusWhere := ""
 	if req.Status != "" {
-		statusWhere = fmt.Sprintf(" WHERE status = $%d", argIndex)
-		args = append(args, req.Status)
-		argIndex++
+		parts := strings.Split(req.Status, ",")
+		var statuses []string
+		for _, p := range parts {
+			if s := strings.TrimSpace(p); s != "" {
+				statuses = append(statuses, s)
+			}
+		}
+		if len(statuses) > 0 {
+			placeholders := make([]string, len(statuses))
+			for i := range statuses {
+				placeholders[i] = fmt.Sprintf("$%d", argIndex+i)
+				args = append(args, statuses[i])
+			}
+			argIndex += len(statuses)
+			statusWhere = " WHERE status IN (" + strings.Join(placeholders, ",") + ")"
+		}
 	}
 
 	// Count query using subquery

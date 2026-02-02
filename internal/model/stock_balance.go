@@ -8,7 +8,7 @@ import (
 )
 
 const (
-	StockStatusAvailable  = "available"
+	StockStatusOptimal    = "optimal"
 	StockStatusLow        = "low"
 	StockStatusOutOfStock = "out_of_stock"
 	StockStatusOverstock  = "overstock"
@@ -49,5 +49,5 @@ func (sb *StockBalance) GetStatus(lowThreshold, maxThreshold float64) string {
 	if maxThreshold > 0 && sb.OnHandQty > maxThreshold {
 		return StockStatusOverstock
 	}
-	return StockStatusAvailable
+	return StockStatusOptimal
 }

@@ -17,13 +17,13 @@ func NewImportHandler(service ImportService) *ImportHandler {
 }
 
 // ImportSKUAndFacilitySKU godoc
-// @Summary Import SKU and Facility SKU from CSV
-// @Description Import SKU and their facility assignments from a single CSV file
+// @Summary Import SKU and Facility SKU from CSV or XLSX
+// @Description Import SKU and their facility assignments from a single CSV or XLSX file
 // @Tags Import
 // @Accept multipart/form-data
 // @Produce json
 // @Security BearerAuth
-// @Param file formData file true "CSV file"
+// @Param file formData file true "CSV or XLSX file"
 // @Success 200 {object} helper.Response{data=ImportResult}
 // @Failure 400 {object} helper.Response
 // @Failure 500 {object} helper.Response
@@ -45,10 +45,10 @@ func (h *ImportHandler) ImportSKUAndFacilitySKU(c *fiber.Ctx) error {
 		return helper.SendBadRequest(c, "File is required")
 	}
 
-	// Validate file type by extension (more reliable across browsers)
+	// Validate file type by extension (CSV or XLSX)
 	ext := strings.ToLower(filepath.Ext(file.Filename))
-	if ext != ".csv" {
-		return helper.SendBadRequest(c, "File must be a CSV file with .csv extension")
+	if ext != ".csv" && ext != ".xlsx" {
+		return helper.SendBadRequest(c, "File must be a CSV or XLSX file (.csv or .xlsx)")
 	}
 
 	result, err := h.service.ImportSKUAndFacilitySKU(c.Context(), companyID, userID, file)
@@ -60,13 +60,13 @@ func (h *ImportHandler) ImportSKUAndFacilitySKU(c *fiber.Ctx) error {
 }
 
 // ImportStockAdjustment godoc
-// @Summary Import Stock Adjustment from CSV
-// @Description Import stock adjustments from CSV file
+// @Summary Import Stock Adjustment from CSV or XLSX
+// @Description Import stock adjustments from CSV or XLSX file
 // @Tags Import
 // @Accept multipart/form-data
 // @Produce json
 // @Security BearerAuth
-// @Param file formData file true "CSV file"
+// @Param file formData file true "CSV or XLSX file"
 // @Success 200 {object} helper.Response{data=ImportResult}
 // @Failure 400 {object} helper.Response
 // @Failure 500 {object} helper.Response
@@ -88,10 +88,10 @@ func (h *ImportHandler) ImportStockAdjustment(c *fiber.Ctx) error {
 		return helper.SendBadRequest(c, "File is required")
 	}
 
-	// Validate file type by extension (more reliable across browsers)
+	// Validate file type by extension (CSV or XLSX)
 	ext := strings.ToLower(filepath.Ext(file.Filename))
-	if ext != ".csv" {
-		return helper.SendBadRequest(c, "File must be a CSV file with .csv extension")
+	if ext != ".csv" && ext != ".xlsx" {
+		return helper.SendBadRequest(c, "File must be a CSV or XLSX file (.csv or .xlsx)")
 	}
 
 	result, err := h.service.ImportStockAdjustment(c.Context(), companyID, userID, file)

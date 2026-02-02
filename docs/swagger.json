@@ -1065,6 +1065,20 @@
                         "description": "Search by SKU name, SKU code, or description",
                         "name": "search",
                         "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 1,
+                        "description": "Page number",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "default": 10,
+                        "description": "Items per page",
+                        "name": "limit",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -1079,10 +1093,7 @@
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "type": "array",
-                                            "items": {
-                                                "$ref": "#/definitions/facility_sku.FacilitySKUResponse"
-                                            }
+                                            "$ref": "#/definitions/facility_sku.ListFacilitySKUResponse"
                                         }
                                     }
                                 }
@@ -1550,7 +1561,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Import SKU and their facility assignments from a single CSV file",
+                "description": "Import SKU and their facility assignments from a single CSV or XLSX file",
                 "consumes": [
                     "multipart/form-data"
                 ],
@@ -1560,11 +1571,11 @@
                 "tags": [
                     "Import"
                 ],
-                "summary": "Import SKU and Facility SKU from CSV",
+                "summary": "Import SKU and Facility SKU from CSV or XLSX",
                 "parameters": [
                     {
                         "type": "file",
-                        "description": "CSV file",
+                        "description": "CSV or XLSX file",
                         "name": "file",
                         "in": "formData",
                         "required": true
@@ -1611,7 +1622,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Import stock adjustments from CSV file",
+                "description": "Import stock adjustments from CSV or XLSX file",
                 "consumes": [
                     "multipart/form-data"
                 ],
@@ -1621,11 +1632,11 @@
                 "tags": [
                     "Import"
                 ],
-                "summary": "Import Stock Adjustment from CSV",
+                "summary": "Import Stock Adjustment from CSV or XLSX",
                 "parameters": [
                     {
                         "type": "file",
-                        "description": "CSV file",
+                        "description": "CSV or XLSX file",
                         "name": "file",
                         "in": "formData",
                         "required": true
@@ -2253,7 +2264,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "Filter by status (available/low/out_of_stock/overstock)",
+                        "description": "Filter by status (optimal/low/out_of_stock/overstock), comma-separated for multiple",
                         "name": "status",
                         "in": "query"
                     },
@@ -2330,7 +2341,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "Filter by status (available/low/out_of_stock/overstock)",
+                        "description": "Filter by status (optimal/low/out_of_stock/overstock), comma-separated for multiple",
                         "name": "status",
                         "in": "query"
                     }
@@ -3388,7 +3399,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "Filter by status (available, low, out_of_stock, overstock)",
+                        "description": "Filter by status (optimal, low, out_of_stock, overstock), comma-separated for multiple",
                         "name": "status",
                         "in": "query"
                     },
@@ -3464,6 +3475,12 @@
                         "format": "uuid",
                         "description": "Filter by SKU ID",
                         "name": "sku_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filter by status (optimal, low, out_of_stock, overstock), comma-separated for multiple",
+                        "name": "status",
                         "in": "query"
                     },
                     {
@@ -5916,6 +5933,29 @@
                 }
             }
         },
+        "facility_sku.ListFacilitySKUResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/facility_sku.FacilitySKUResponse"
+                    }
+                },
+                "limit": {
+                    "type": "integer"
+                },
+                "page": {
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
+                },
+                "total_pages": {
+                    "type": "integer"
+                }
+            }
+        },
         "facility_sku.UpdateThresholdRequest": {
             "type": "object",
             "required": [
@@ -6901,6 +6941,12 @@
         "superadmin.FacilityListItem": {
             "type": "object",
             "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "capacity": {
+                    "type": "number"
+                },
                 "city": {
                     "type": "string"
                 },

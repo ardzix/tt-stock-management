@@ -1,8 +1,10 @@
-# Template CSV untuk Import Testing
+# Template CSV / XLSX untuk Import Testing
+
+Import bulk mendukung **CSV** dan **XLSX**. Gunakan salah satu format; kolom dan header harus sama.
 
 ## 1. Import SKU dan Facility SKU
 
-**File:** `template_import_sku_facility_sku.csv`
+**File:** `template_import_sku_facility_sku.csv` atau `template_import_sku_facility_sku.xlsx`
 
 **Format:**
 ```csv
@@ -28,7 +30,7 @@ sku_code,sku_name,sku_unit,sku_description,facility_code,low_stock_threshold,hig
 
 ## 2. Import Stock Adjustment
 
-**File:** `template_import_stock_adjustment.csv`
+**File:** `template_import_stock_adjustment.csv` atau `template_import_stock_adjustment.xlsx`
 
 **Format:**
 ```csv
@@ -79,30 +81,33 @@ Template ini untuk test edge case dimana ada multiple rows dengan facility_id + 
 1. **Facility Code**: Pastikan facility code yang digunakan sudah ada di database
 2. **SKU Code**: Untuk import adjustment, SKU harus sudah ada dan tidak deleted
 3. **Qty di Import Adjustment**: Diinterpretasikan sebagai physical count, bukan adjustment amount
-4. **File Extension**: File harus berekstensi `.csv`
-5. **Encoding**: Gunakan UTF-8 encoding
-6. **Header**: Header harus sesuai dengan format yang diharapkan
+4. **File Extension**: File harus berekstensi `.csv` atau `.xlsx`
+5. **Encoding**: Untuk CSV gunakan UTF-8; XLSX otomatis
+6. **Header**: Baris pertama = header, harus sesuai format yang diharapkan
+7. **Generate template XLSX**: Jalankan `go run . generate templates` untuk membuat file `template_import_sku_facility_sku.xlsx` dan `template_import_stock_adjustment.xlsx`
 
 ---
 
 ## Contoh cURL Command
 
-### Import SKU dan Facility SKU:
+### Import SKU dan Facility SKU (CSV atau XLSX):
 ```bash
 curl -X 'POST' \
   'http://localhost:4000/api/v1/import/sku-facility-sku' \
   -H 'accept: application/json' \
   -H 'Authorization: Bearer {your_token}' \
   -F 'file=@template_import_sku_facility_sku.csv'
+# atau: -F 'file=@template_import_sku_facility_sku.xlsx'
 ```
 
-### Import Stock Adjustment:
+### Import Stock Adjustment (CSV atau XLSX):
 ```bash
 curl -X 'POST' \
   'http://localhost:4000/api/v1/import/stock-adjustment' \
   -H 'accept: application/json' \
   -H 'Authorization: Bearer {your_token}' \
   -F 'file=@template_import_stock_adjustment.csv'
+# atau: -F 'file=@template_import_stock_adjustment.xlsx'
 ```
 
 ### Import Stock Adjustment (Multiple Same):
@@ -130,7 +135,7 @@ curl -X 'POST' \
 - Pastikan qty adalah angka positif
 - Pastikan qty tidak kosong
 
-**Error: "File must be a CSV file with .csv extension"**
-- Pastikan file berekstensi `.csv`
+**Error: "File must be a CSV or XLSX file (.csv or .xlsx)"**
+- Pastikan file berekstensi `.csv` atau `.xlsx`
 - Pastikan menggunakan multipart/form-data dengan field name `file`
 

@@ -127,7 +127,7 @@ type ListStockOnHandFilter struct {
 	CompanyID  *uuid.UUID
 	FacilityID *uuid.UUID
 	SkuID      *uuid.UUID
-	Status     string // optional: available, low, out_of_stock, overstock
+	Status     string // optional: optimal, low, out_of_stock, overstock (comma-separated for multiple)
 	Page       int
 	Limit      int
 }

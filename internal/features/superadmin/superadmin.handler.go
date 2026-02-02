@@ -708,7 +708,7 @@ func (h *SuperadminHandler) GetTransactionByID(c *fiber.Ctx) error {
 // @Param company_id query string false "Filter by company ID" format(uuid)
 // @Param facility_id query string false "Filter by facility ID" format(uuid)
 // @Param sku_id query string false "Filter by SKU ID" format(uuid)
-// @Param status query string false "Filter by status (available, low, out_of_stock, overstock)"
+// @Param status query string false "Filter by status (optimal, low, out_of_stock, overstock), comma-separated for multiple"
 // @Param page query int false "Page number" default(1)
 // @Param limit query int false "Items per page" default(20)
 // @Success 200 {object} helper.Response{data=ListStockOnHandResponse}
@@ -736,6 +736,7 @@ func (h *SuperadminHandler) ListStockOnHand(c *fiber.Ctx) error {
 // @Param company_id query string false "Filter by company ID" format(uuid)
 // @Param facility_id query string false "Filter by facility ID" format(uuid)
 // @Param sku_id query string false "Filter by SKU ID" format(uuid)
+// @Param status query string false "Filter by status (optimal, low, out_of_stock, overstock), comma-separated for multiple"
 // @Param page query int false "Page number" default(1)
 // @Param limit query int false "Items per page" default(20)
 // @Success 200 {file} application/vnd.openxmlformats-officedocument.spreadsheetml.sheet

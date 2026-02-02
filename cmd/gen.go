@@ -21,6 +21,7 @@ func init() {
 	generateCmd.AddCommand(gen_cmd.MigrationCMD)
 	generateCmd.AddCommand(gen_cmd.SeederCMD)
 	generateCmd.AddCommand(gen_cmd.GenerateFeatureCMD)
+	generateCmd.AddCommand(gen_cmd.TemplatesCMD)
 	rootCmd.AddCommand(generateCmd)
 
 	// Here you will define your flags and configuration settings.

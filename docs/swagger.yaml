@@ -454,6 +454,21 @@ definitions:
       updated_at:
         type: string
     type: object
+  facility_sku.ListFacilitySKUResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/facility_sku.FacilitySKUResponse'
+        type: array
+      limit:
+        type: integer
+      page:
+        type: integer
+      total:
+        type: integer
+      total_pages:
+        type: integer
+    type: object
   facility_sku.UpdateThresholdRequest:
     properties:
       description:
@@ -1117,6 +1132,10 @@ definitions:
     type: object
   superadmin.FacilityListItem:
     properties:
+      address:
+        type: string
+      capacity:
+        type: number
       city:
         type: string
       code:
@@ -2338,6 +2357,16 @@ paths:
         in: query
         name: search
         type: string
+      - default: 1
+        description: Page number
+        in: query
+        name: page
+        type: integer
+      - default: 10
+        description: Items per page
+        in: query
+        name: limit
+        type: integer
       produces:
       - application/json
       responses:
@@ -2348,9 +2377,7 @@ paths:
             - $ref: '#/definitions/helper.Response'
             - properties:
                 data:
-                  items:
-                    $ref: '#/definitions/facility_sku.FacilitySKUResponse'
-                  type: array
+                  $ref: '#/definitions/facility_sku.ListFacilitySKUResponse'
               type: object
         "500":
           description: Internal Server Error
@@ -2637,9 +2664,10 @@ paths:
     post:
       consumes:
       - multipart/form-data
-      description: Import SKU and their facility assignments from a single CSV file
+      description: Import SKU and their facility assignments from a single CSV or
+        XLSX file
       parameters:
-      - description: CSV file
+      - description: CSV or XLSX file
         in: formData
         name: file
         required: true
@@ -2666,16 +2694,16 @@ paths:
             $ref: '#/definitions/helper.Response'
       security:
       - BearerAuth: []
-      summary: Import SKU and Facility SKU from CSV
+      summary: Import SKU and Facility SKU from CSV or XLSX
       tags:
       - Import
   /api/v1/import/stock-adjustment:
     post:
       consumes:
       - multipart/form-data
-      description: Import stock adjustments from CSV file
+      description: Import stock adjustments from CSV or XLSX file
       parameters:
-      - description: CSV file
+      - description: CSV or XLSX file
         in: formData
         name: file
         required: true
@@ -2702,7 +2730,7 @@ paths:
             $ref: '#/definitions/helper.Response'
       security:
       - BearerAuth: []
-      summary: Import Stock Adjustment from CSV
+      summary: Import Stock Adjustment from CSV or XLSX
       tags:
       - Import
   /api/v1/roles:
@@ -3068,7 +3096,8 @@ paths:
         in: query
         name: sku_id
         type: string
-      - description: Filter by status (available/low/out_of_stock/overstock)
+      - description: Filter by status (optimal/low/out_of_stock/overstock), comma-separated
+          for multiple
         in: query
         name: status
         type: string
@@ -3116,7 +3145,8 @@ paths:
         in: query
         name: sku_id
         type: string
-      - description: Filter by status (available/low/out_of_stock/overstock)
+      - description: Filter by status (optimal/low/out_of_stock/overstock), comma-separated
+          for multiple
         in: query
         name: status
         type: string
@@ -3766,7 +3796,8 @@ paths:
         in: query
         name: sku_id
         type: string
-      - description: Filter by status (available, low, out_of_stock, overstock)
+      - description: Filter by status (optimal, low, out_of_stock, overstock), comma-separated
+          for multiple
         in: query
         name: status
         type: string
@@ -3816,6 +3847,11 @@ paths:
         format: uuid
         in: query
         name: sku_id
+        type: string
+      - description: Filter by status (optimal, low, out_of_stock, overstock), comma-separated
+          for multiple
+        in: query
+        name: status
         type: string
       - default: 1
         description: Page number

@@ -3,10 +3,8 @@ package importdata
 import (
 	"StockManagementServer/internal/model"
 	"context"
-	"encoding/csv"
 	"errors"
 	"fmt"
-	"io"
 	"mime/multipart"
 	"strconv"
 	"strings"
@@ -24,30 +22,17 @@ func NewImportService(db *gorm.DB) ImportService {
 	return &importService{db: db}
 }
 
-// ImportSKUAndFacilitySKU imports SKU and FacilitySKU from a single CSV file
-// CSV format: sku_code, sku_name, sku_unit, sku_description, facility_code, low_stock_threshold, high_stock_threshold, facility_sku_description
+// ImportSKUAndFacilitySKU imports SKU and FacilitySKU from a single CSV or XLSX file
+// Format: sku_code, sku_name, sku_unit, sku_description, facility_code, low_stock_threshold, high_stock_threshold, facility_sku_description
 func (s *importService) ImportSKUAndFacilitySKU(ctx context.Context, companyID, userID uuid.UUID, file *multipart.FileHeader) (*ImportResult, error) {
-	// Open the file
-	src, err := file.Open()
+	header, rows, err := ReadBulkFile(file)
 	if err != nil {
-		return nil, fmt.Errorf("failed to open file: %w", err)
-	}
-	defer src.Close()
-
-	// Read CSV
-	reader := csv.NewReader(src)
-	reader.TrimLeadingSpace = true
-
-	// Read header
-	header, err := reader.Read()
-	if err != nil {
-		return nil, fmt.Errorf("failed to read CSV header: %w", err)
+		return nil, err
 	}
 
-	// Validate header
 	expectedHeader := []string{"sku_code", "sku_name", "sku_unit", "sku_description", "facility_code", "low_stock_threshold", "high_stock_threshold", "facility_sku_description"}
 	if len(header) < len(expectedHeader) {
-		return nil, fmt.Errorf("invalid CSV header, expected: %s", strings.Join(expectedHeader, ","))
+		return nil, fmt.Errorf("invalid file header, expected at least: %s", strings.Join(expectedHeader, ","))
 	}
 
 	result := &ImportResult{
@@ -62,26 +47,9 @@ func (s *importService) ImportSKUAndFacilitySKU(ctx context.Context, companyID, 
 		}
 	}()
 
-	lineNum := 1
-	for {
-		lineNum++
-		record, err := reader.Read()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			result.FailedRows++
-			errorMsg := fmt.Sprintf("failed to read: %v", err)
-			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: %s", lineNum, errorMsg))
-			result.RowReports = append(result.RowReports, RowReport{
-				RowNumber: lineNum,
-				Code:      "",
-				Status:    "failed",
-				Reason:    errorMsg,
-			})
-			continue
-		}
-
+	for i := 0; i < len(rows); i++ {
+		lineNum := i + 2 // row 1 is header
+		record := rows[i]
 		result.TotalRows++
 
 		skuCode := strings.TrimSpace(record[0])
@@ -316,31 +284,18 @@ func (s *importService) ImportSKUAndFacilitySKU(ctx context.Context, companyID, 
 	return result, nil
 }
 
-// ImportStockAdjustment imports stock adjustments from CSV
-// CSV format: facility_code, sku_code, qty, uom, note, reference_no
+// ImportStockAdjustment imports stock adjustments from CSV or XLSX
+// Format: facility_code, sku_code, qty, uom, note, reference_no
 // qty dianggap sebagai stok fisik akhir (physical count), mengikuti logic ADJUST di endpoint transaksi
 func (s *importService) ImportStockAdjustment(ctx context.Context, companyID, userID uuid.UUID, file *multipart.FileHeader) (*ImportResult, error) {
-	// Open the file
-	src, err := file.Open()
+	header, rows, err := ReadBulkFile(file)
 	if err != nil {
-		return nil, fmt.Errorf("failed to open file: %w", err)
-	}
-	defer src.Close()
-
-	// Read CSV
-	reader := csv.NewReader(src)
-	reader.TrimLeadingSpace = true
-
-	// Read header
-	header, err := reader.Read()
-	if err != nil {
-		return nil, fmt.Errorf("failed to read CSV header: %w", err)
+		return nil, err
 	}
 
-	// Validate header
 	expectedHeader := []string{"facility_code", "sku_code", "qty", "uom", "note", "reference_no"}
 	if len(header) < len(expectedHeader) {
-		return nil, fmt.Errorf("invalid CSV header, expected: %s", strings.Join(expectedHeader, ","))
+		return nil, fmt.Errorf("invalid file header, expected at least: %s", strings.Join(expectedHeader, ","))
 	}
 
 	result := &ImportResult{
@@ -356,36 +311,15 @@ func (s *importService) ImportStockAdjustment(ctx context.Context, companyID, us
 	}()
 
 	// Kumpulkan line ADJUST_IN dan ADJUST_OUT (mirip handleAdjustTransaction)
-	// Use map to track initial balances per facility_id + sku_id to avoid double-counting
-	initialBalances := make(map[string]float64) // key: "facilityID:skuID"
-	balanceObjects := make(map[string]*model.StockBalance) // key: "facilityID:skuID"
-	
-	// Track processed combinations to detect duplicates (facility_code + sku_code)
-	processedCombinations := make(map[string]int) // key: "facilityCode:skuCode", value: first row number
-	
+	initialBalances := make(map[string]float64)
+	balanceObjects := make(map[string]*model.StockBalance)
+	processedCombinations := make(map[string]int)
 	var linesIn []model.StockTransactionLine
 	var linesOut []model.StockTransactionLine
 
-	lineNum := 1
-	for {
-		lineNum++
-		record, err := reader.Read()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			result.FailedRows++
-			errorMsg := fmt.Sprintf("failed to read: %v", err)
-			result.Errors = append(result.Errors, fmt.Sprintf("Line %d: %s", lineNum, errorMsg))
-			result.RowReports = append(result.RowReports, RowReport{
-				RowNumber: lineNum,
-				Code:      "",
-				Status:    "failed",
-				Reason:    errorMsg,
-			})
-			continue
-		}
-
+	for i := 0; i < len(rows); i++ {
+		lineNum := i + 2
+		record := rows[i]
 		result.TotalRows++
 
 		facilityCode := strings.TrimSpace(record[0])
@@ -633,9 +567,9 @@ func (s *importService) ImportStockAdjustment(ctx context.Context, companyID, us
 			TrxNo:          trxNoIn,
 			TrxType:        model.TrxTypeAdjustIn,
 			TrxDate:        time.Now(),
-			ReferenceNo:    "CSV Import",
+			ReferenceNo:    "File Import",
 			ReferenceType:  "CSV",
-			Note:           "Imported from CSV file (ADJUST_IN)",
+			Note:           "Imported from file (ADJUST_IN)",
 			IdempotencyKey: uuid.NewString(), // Unique per import run to avoid duplicate idempotency
 			CreatedBy:      userID,
 		}
@@ -661,9 +595,9 @@ func (s *importService) ImportStockAdjustment(ctx context.Context, companyID, us
 			TrxNo:          trxNoOut,
 			TrxType:        model.TrxTypeAdjustOut,
 			TrxDate:        time.Now(),
-			ReferenceNo:    "CSV Import",
+			ReferenceNo:    "File Import",
 			ReferenceType:  "CSV",
-			Note:           "Imported from CSV file (ADJUST_OUT)",
+			Note:           "Imported from file (ADJUST_OUT)",
 			IdempotencyKey: uuid.NewString(), // Unique per import run to avoid duplicate idempotency
 			CreatedBy:      userID,
 		}
