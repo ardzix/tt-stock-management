@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"os"
 	"time"
 
 	"gorm.io/driver/postgres"
@@ -22,8 +23,11 @@ func InitDatabase() {
 		logType = logger.Info
 	}
 
-	dsn := fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%s sslmode=disable TimeZone=%s",
+	dsn := fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%s TimeZone=%s",
 		conf.Host, conf.Username, conf.Password, conf.Database, conf.Port, conf.Timezone)
+	if os.Getenv("PGSSLMODE") == "" {
+		dsn += " sslmode=disable"
+	}
 	db, err = gorm.Open(postgres.Open(dsn), &gorm.Config{
 		Logger: logger.Default.LogMode(logType),
 	})
